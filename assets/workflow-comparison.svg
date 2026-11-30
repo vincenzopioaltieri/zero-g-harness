@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="zero-g-harness daily workflow and comparison against stock setup">
+  <defs>
+    <linearGradient id="wfBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090E1A"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="wfAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <marker id="wfArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+  <!-- Card Canvas -->
+  <rect width="1200" height="440" rx="18" fill="url(#wfBg)"/>
+  <rect x="1" y="1" width="1198" height="438" rx="17" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+
+  <!-- Top Strip: 5-Step Daily Loop -->
+  <text x="36" y="40" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="19" font-weight="800">Daily Engineering Loop</text>
+  <text x="278" y="40" fill="#64748B" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">From bare repository to audited pull request without context bloat</text>
+
+  <!-- 5 step boxes: x=36, 266, 496, 726, 956 (each w=208, gap=22 -> right edge = 1164) -->
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <!-- Step 1 -->
+    <rect x="36" y="58" width="208" height="92" rx="12" fill="#0F172A" stroke="#38BDF8" stroke-opacity="0.6"/>
+    <text x="52" y="80" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">01 • SCAFFOLD</text>
+    <text x="52" y="103" fill="#F8FAFC" font-size="14" font-weight="700">ai-init</text>
+    <text x="52" y="122" fill="#94A3B8" font-size="11.5">AGENTS.md + symlink</text>
+    <text x="52" y="138" fill="#64748B" font-size="11">Optional: ai-worktree</text>
+    <line x1="244" y1="104" x2="262" y2="104" stroke="#64748B" stroke-width="1.6" marker-end="url(#wfArrow)"/>
+
+    <!-- Step 2 -->
+    <rect x="266" y="58" width="208" height="92" rx="12" fill="#0F172A" stroke="#818CF8" stroke-opacity="0.6"/>
+    <text x="282" y="80" fill="#818CF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">02 • ALIGN &amp; SPEC</text>
+    <text x="282" y="103" fill="#F8FAFC" font-size="14" font-weight="700">/grill-with-docs</text>
+    <text x="282" y="122" fill="#94A3B8" font-size="11.5">Resolve edge cases first</text>
+    <text x="282" y="138" fill="#64748B" font-size="11">Then /to-spec &amp; /to-tickets</text>
+    <line x1="474" y1="104" x2="492" y2="104" stroke="#64748B" stroke-width="1.6" marker-end="url(#wfArrow)"/>
+
+    <!-- Step 3 -->
+    <rect x="496" y="58" width="208" height="92" rx="12" fill="#0F172A" stroke="#A78BFA" stroke-opacity="0.6"/>
+    <text x="512" y="80" fill="#A78BFA" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">03 • BUILD MINIMAL</text>
+    <text x="512" y="103" fill="#F8FAFC" font-size="14" font-weight="700">/tdd + Ponytail</text>
+    <text x="512" y="122" fill="#94A3B8" font-size="11.5">Orchestrator (Neon)</text>
+    <text x="512" y="138" fill="#64748B" font-size="11">Context7 live library docs</text>
+    <line x1="704" y1="104" x2="722" y2="104" stroke="#64748B" stroke-width="1.6" marker-end="url(#wfArrow)"/>
+
+    <!-- Step 4 -->
+    <rect x="726" y="58" width="208" height="92" rx="12" fill="#0F172A" stroke="#22D3EE" stroke-opacity="0.6"/>
+    <text x="742" y="80" fill="#22D3EE" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">04 • VERIFY FAST</text>
+    <text x="742" y="103" fill="#F8FAFC" font-size="14" font-weight="700">test-runner + RTK</text>
+    <text x="742" y="122" fill="#94A3B8" font-size="11.5">Compressed shell output</text>
+    <text x="742" y="138" fill="#64748B" font-size="11">Context stays below 135k</text>
+    <line x1="934" y1="104" x2="952" y2="104" stroke="#64748B" stroke-width="1.6" marker-end="url(#wfArrow)"/>
+
+    <!-- Step 5 -->
+    <rect x="956" y="58" width="208" height="92" rx="12" fill="#0F172A" stroke="#34D399" stroke-opacity="0.6"/>
+    <text x="972" y="80" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">05 • AUDIT &amp; PUSH</text>
+    <text x="972" y="103" fill="#F8FAFC" font-size="14" font-weight="700">ai-review</text>
+    <text x="972" y="122" fill="#94A3B8" font-size="11.5">Claude Opus 5.5 High</text>
+    <text x="972" y="138" fill="#64748B" font-size="11">Separate quota pool</text>
+  </g>
+
+  <!-- Divider -->
+  <line x1="36" y1="176" x2="1164" y2="176" stroke="#1E293B" stroke-width="1.5"/>
+
+  <!-- Bottom Side-by-Side Comparison -->
+  <!-- Left: Stock Setup (x=36..584, w=548) -->
+  <rect x="36" y="198" width="548" height="214" rx="14" fill="#0F172A" stroke="#334155" stroke-width="1.2"/>
+  <rect x="36" y="198" width="548" height="4" rx="2" fill="#F87171" fill-opacity="0.7"/>
+  <text x="56" y="228" fill="#FCA5A5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" letter-spacing="0.8">STOCK ANTIGRAVITY SETUP</text>
+
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94A3B8">
+    <text x="56" y="260"><tspan fill="#F87171" font-weight="700">✕</tspan>  Raw git/build/test logs flood context &amp; trigger ~135k compaction</text>
+    <text x="56" y="288"><tspan fill="#F87171" font-weight="700">✕</tspan>  Full-file dumps &amp; huge PDFs burn 5-hour quota limits fast</text>
+    <text x="56" y="316"><tspan fill="#F87171" font-weight="700">✕</tspan>  Stale framework syntax hallucinated from model cutoff memory</text>
+    <text x="56" y="344"><tspan fill="#F87171" font-weight="700">✕</tspan>  Over-engineered wrappers &amp; same-family self-reviews</text>
+    <text x="56" y="372"><tspan fill="#F87171" font-weight="700">✕</tspan>  Fragile config drift across VS Code, agy CLI, and machines</text>
+    <text x="56" y="396" fill="#64748B" font-size="11.5">High friction on multi-file repositories &amp; long sessions</text>
+  </g>
+
+  <!-- Right: zero-g-harness (x=616..1164, w=548) -->
+  <rect x="616" y="198" width="548" height="214" rx="14" fill="#0F172A" stroke="#34D399" stroke-opacity="0.55" stroke-width="1.3"/>
+  <rect x="616" y="198" width="548" height="4" rx="2" fill="url(#wfAccent)"/>
+  <text x="636" y="228" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" letter-spacing="0.8">WITH ZERO-G-HARNESS</text>
+
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#E2E8F0">
+    <text x="636" y="260"><tspan fill="#34D399" font-weight="700">✓</tspan>  RTK hook compresses shell output automatically before prompt</text>
+    <text x="636" y="288"><tspan fill="#34D399" font-weight="700">✓</tspan>  Context Mode FTS5 + Repomix keep large logs &amp; repos compact</text>
+    <text x="636" y="316"><tspan fill="#34D399" font-weight="700">✓</tspan>  Context7 + gemini-api-docs fetch live, version-exact APIs</text>
+    <text x="636" y="344"><tspan fill="#34D399" font-weight="700">✓</tspan>  Ponytail minimalism + cross-family Claude Opus pre-push audit</text>
+    <text x="636" y="372"><tspan fill="#34D399" font-weight="700">✓</tspan>  Git-synced dotfiles symlinks + ./install.sh --doctor health check</text>
+    <text x="636" y="396" fill="#38BDF8" font-size="11.5">Available in full or --minimal profile • Zero extra API keys</text>
+  </g>
+</svg>
