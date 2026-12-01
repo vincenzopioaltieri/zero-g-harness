@@ -1,0 +1,17 @@
+{
+  "zero-g-safety-guard": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "run_command|view_file|read_file|write_to_file|write_file|replace_file_content|edit_file|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/bin/ai-guard",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

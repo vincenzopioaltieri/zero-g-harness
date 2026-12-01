@@ -8,6 +8,8 @@ Validazione Architettura AI Coding Antigravity.md
 *.bak.*
 *.tar.gz
 .DS_Store
+__pycache__/
+*.py[cod]
 
 # Secrets & runtime state
 .env

@@ -5,6 +5,7 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AGY_CFG="$HOME/.gemini/config"
 BIN_DIR="$HOME/.local/bin"
 TS="$(date +%Y%m%d-%H%M%S)"
+BACKUP_DIR="$HOME/.gemini/backups/$TS"
 
 LINKS_ONLY=false
 WITH_OPTIONAL=false
@@ -47,8 +48,10 @@ link_item() {
   local src="$1" dst="$2"
   mkdir -p "$(dirname "$dst")"
   if [ -e "$dst" ] && [ ! -L "$dst" ]; then
-    mv "$dst" "${dst}.bak.${TS}"
-    echo "[BACKUP] ${dst} -> ${dst}.bak.${TS}"
+    local bak_dst="$BACKUP_DIR/${dst#"$HOME/"}"
+    mkdir -p "$(dirname "$bak_dst")"
+    mv "$dst" "$bak_dst"
+    echo "[BACKUP] ${dst} -> ${bak_dst}"
   fi
   ln -sfn "$src" "$dst"
   echo "[LINK] ${dst} -> ${src}"
@@ -76,12 +79,29 @@ copy_mcp_file() {
     cp "$src" "$dst"
     echo "[COPY] $dst"
   elif ! cmp -s "$src" "$dst"; then
-    cp "$dst" "${dst}.bak.${TS}"
+    local bak_dst="$BACKUP_DIR/${dst#"$HOME/"}"
+    mkdir -p "$(dirname "$bak_dst")"
+    cp "$dst" "$bak_dst"
     cp "$src" "$dst"
-    echo "[COPY] Updated $dst (previous saved to ${dst}.bak.${TS})"
+    echo "[COPY] Updated $dst (previous saved to ${bak_dst})"
   else
     echo "[SKIP] $dst already up to date"
   fi
+}
+
+migrate_stray_backups() {
+  local sub item rel bak_dst
+  for sub in skills rules agents plugins; do
+    [ -d "$AGY_CFG/$sub" ] || continue
+    for item in "$AGY_CFG/$sub"/*.bak "$AGY_CFG/$sub"/*.bak.*; do
+      [ -e "$item" ] || [ -L "$item" ] || continue
+      rel="${item#"$HOME/"}"
+      bak_dst="$BACKUP_DIR/migrated/$rel"
+      mkdir -p "$(dirname "$bak_dst")"
+      mv "$item" "$bak_dst"
+      echo "[CLEAN] Moved stray backup out of scanned dir: $item -> $bak_dst"
+    done
+  done
 }
 
 run_doctor() {
@@ -107,6 +127,7 @@ run_doctor() {
 
   echo "=== zero-g-harness doctor ==="
   check_link "$AGY_CFG/GEMINI.md" required
+  check_link "$AGY_CFG/hooks.json" required
   check_link "$AGY_CFG/templates/AGENTS.md.template" required
   check_link "$AGY_CFG/agents/code-auditor.md" required
   check_link "$AGY_CFG/agents/test-runner.md" required
@@ -115,6 +136,55 @@ run_doctor() {
   for f in "$REPO_DIR"/bin/ai-*; do
     check_link "$BIN_DIR/$(basename "$f")" required
   done
+
+  # Stray backup scan inside scanned customization folders (wastes prompt tokens)
+  local sub bak
+  for sub in skills rules agents plugins; do
+    [ -d "$AGY_CFG/$sub" ] || continue
+    for bak in "$AGY_CFG/$sub"/*.bak "$AGY_CFG/$sub"/*.bak.*; do
+      [ -e "$bak" ] || [ -L "$bak" ] || continue
+      warn "Stray backup inside scanned customization dir: $bak (re-run ./install.sh --links-only to migrate)"
+    done
+  done
+
+  # Optional personal override rule syntax check
+  if [ -f "$AGY_CFG/rules/local.md" ]; then
+    if head -n 1 "$AGY_CFG/rules/local.md" | grep -qx -- '---' && grep -qE '^trigger:[[:space:]]*(always_on|model_decision|glob)' "$AGY_CFG/rules/local.md"; then
+      pass "Personal override rule valid: $AGY_CFG/rules/local.md"
+    else
+      warn "$AGY_CFG/rules/local.md missing snake_case YAML frontmatter ('trigger: always_on'); Antigravity will ignore it"
+    fi
+  fi
+
+  # Subagent tool allowlist validation (unknown tool names hang subagent execution)
+  local agent_file t
+  for agent_file in "$REPO_DIR"/config/agents/*.md; do
+    while IFS= read -r t; do
+      [ -z "$t" ] && continue
+      case "$t" in
+        view_file|grep_search|find_by_name|list_dir|write_to_file|replace_file_content|multi_replace_file_content|run_command|search_web|read_url_content)
+          ;;
+        *)
+          fail "Invalid/unmapped Cortex tool '$t' in $(basename "$agent_file") (risks subagent hang)"
+          ;;
+      esac
+    done < <(awk '/^---$/{fm++; next} fm==1 && /^tools:/{in_t=1; next} fm==1 && in_t && /^[^[:space:]-]/{in_t=0} fm==1 && in_t && /^[[:space:]]*-[[:space:]]*/{sub(/^[[:space:]]*-[[:space:]]*/, ""); sub(/[[:space:]]*$/, ""); print}' "$agent_file")
+  done
+  pass "Subagent tool allowlists valid across config/agents/*.md"
+
+  # Hooks & PreToolUse guardrail self-test
+  if [ -f "$AGY_CFG/hooks.json" ] && command -v python3 >/dev/null && python3 -m json.tool "$AGY_CFG/hooks.json" >/dev/null 2>&1; then
+    pass "Valid JSON: $AGY_CFG/hooks.json"
+  elif [ -f "$AGY_CFG/hooks.json" ]; then
+    fail "Invalid JSON: $AGY_CFG/hooks.json"
+  fi
+  if command -v python3 >/dev/null && [ -f "$REPO_DIR/bin/ai-guard" ]; then
+    if python3 "$REPO_DIR/bin/ai-guard" --self-test >/dev/null 2>&1; then
+      pass "PreToolUse safety guardrail self-test passed (ai-guard)"
+    else
+      fail "ai-guard --self-test failed"
+    fi
+  fi
 
   # MCP config check
   local mcp="$AGY_CFG/mcp_config.json"
@@ -134,6 +204,11 @@ run_doctor() {
       pass "RTK active: $(rtk --version 2>/dev/null || echo 'ok')"
     else
       fail "rtk found on PATH but 'rtk gain' failed (wrong binary? expected rtk-ai/rtk)"
+    fi
+    if [ -x /usr/local/bin/rtk ] && [ ! -L /usr/local/bin/rtk ]; then
+      pass "RTK binary visible to Antigravity Terminal Sandbox: /usr/local/bin/rtk"
+    else
+      warn "rtk missing in /usr/local/bin/rtk; Antigravity Terminal Sandbox hides \$HOME by default (exit 127). Fix: sudo install -m 755 \"$(command -v rtk)\" /usr/local/bin/rtk"
     fi
   else
     fail "rtk not found on PATH"
@@ -172,7 +247,7 @@ run_doctor() {
       done < <(
         {
           sed -n 's/^model:[[:space:]]*//p' "$REPO_DIR"/config/agents/*.md
-          sed -n 's/.*--model[[:space:]]*"\([^"]*\)".*/\1/p' "$REPO_DIR"/bin/ai-review
+          sed -n 's/^MODEL="\([^"$]*\)".*/\1/p' "$REPO_DIR"/bin/ai-review
         } | sort -u
       )
     else
@@ -193,6 +268,7 @@ fi
 
 if [ "$UNINSTALL" = true ]; then
   unlink_to_copy "$AGY_CFG/GEMINI.md"
+  unlink_to_copy "$AGY_CFG/hooks.json"
   unlink_to_copy "$AGY_CFG/templates/AGENTS.md.template"
   unlink_to_copy "$AGY_CFG/rules/cpp-embedded-gem5.md"
   unlink_to_copy "$AGY_CFG/skills/academic-tutor"
@@ -219,8 +295,10 @@ fi
 
 echo "=== Linking configuration into $AGY_CFG and $BIN_DIR ==="
 mkdir -p "$AGY_CFG"/{agents,rules,skills,templates} "$BIN_DIR"
+migrate_stray_backups
 
 link_item "$REPO_DIR/config/GEMINI.md" "$AGY_CFG/GEMINI.md"
+link_item "$REPO_DIR/config/hooks.json" "$AGY_CFG/hooks.json"
 link_item "$REPO_DIR/config/templates/AGENTS.md.template" "$AGY_CFG/templates/AGENTS.md.template"
 
 if [ "$MINIMAL" = true ]; then

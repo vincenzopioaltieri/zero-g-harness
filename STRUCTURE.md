@@ -27,6 +27,7 @@ This document records the **verified architecture**, design rationale, skill dep
 ```text
 ~/.gemini/config/                           # Single global source (VS Code + agy CLI)
 ├── GEMINI.md                               # -> <repo>/config/GEMINI.md (always_on rules)
+├── hooks.json                              # -> <repo>/config/hooks.json (PreToolUse ai-guard)
 ├── mcp_config.json                         # Copied from <repo>/config/mcp_config.json
 ├── config.json                             # Runtime state (NEVER commit to Git)
 ├── rules/
@@ -44,9 +45,13 @@ This document records the **verified architecture**, design rationale, skill dep
 └── templates/
     └── AGENTS.md.template                  # -> <repo>/config/templates/AGENTS.md.template
 
+~/.gemini/backups/<timestamp>/              # Out-of-band backups (never scanned as skills/rules)
+
 ~/.local/bin/                               # CLI wrappers (-> <repo>/bin/)
+├── ai-check                                # Deterministic quality gates (AGENTS.md / auto-detected)
+├── ai-guard                                # Deterministic PreToolUse secret & safety guardrail
 ├── ai-init                                 # Scaffolds AGENTS.md + GEMINI.md symlink + .agents/
-├── ai-review                               # Adversarial git diff review on claude-opus-5-5-high
+├── ai-review                               # Gated fresh-eyes diff review on claude-opus-5-5-high
 └── ai-worktree                             # Creates feat/<name> worktree + runs ai-init
 
 ~/.context-mode/                            # Local SQLite FTS5 storage (projects/, backups/, reports/)
@@ -70,8 +75,10 @@ This document records the **verified architecture**, design rationale, skill dep
 
 ## 4. Plugins, Hooks & MCP Servers
 
-### 4.1 RTK (`~/.gemini/config/plugins/rtk/hooks.json`)
-- Registered as an Antigravity plugin on `PreToolUse` (`matcher: "run_command"`, `command: "rtk hook antigravity"`, `timeout: 10`).
+### 4.1 Safety Guardrail (`hooks.json`) & RTK (`plugins/rtk/hooks.json`)
+- **Safety Guardrail (`~/.gemini/config/hooks.json` -> `ai-guard`)**: Runs on `PreToolUse` across file and shell tools. Hard-blocks (`deny`) secret/credential access (`.env`, `.pem`, `.ssh`, `.aws/credentials` while allowing `.env.example`), forces human approval (`force_ask`) on destructive operations (`rm -rf`, `git reset --hard`, force-push, push to `main`/`master`, `DROP TABLE`, `sudo`, DB migrations), and prompts (`ask`) on new package installs or `git push`/`merge`.
+- **RTK (`~/.gemini/config/plugins/rtk/hooks.json`)**: Registered as an Antigravity plugin on `PreToolUse` (`matcher: "run_command"`, `command: "rtk hook antigravity"`, `timeout: 10`).
+- **Sandbox note**: Copy `rtk` to `/usr/local/bin/rtk` (`sudo install -m 755 "$(command -v rtk)" /usr/local/bin/rtk`) so Antigravity's Terminal Sandbox (which hides `$HOME`) can execute rewritten `rtk` commands without `exit 127`.
 - **Important quirk:** `rtk init --show` prints `[--] Hook: not found` because it only inspects Claude Code / OpenCode / Cursor paths. Always verify RTK in Antigravity with **`rtk gain`**.
 - **Constraints:** Do not run VS Code through `agy acp` (ACP ignores plugin hooks) and never run `rtk init -g --gemini` (targets Gemini CLI's `~/.gemini/settings.json`).
 
@@ -129,7 +136,9 @@ ask-matt                      ──▶ router over all Matt Pocock workflow ski
 | Script | Behavior | Design Rationale |
 | :--- | :--- | :--- |
 | `ai-init` | Copies `AGENTS.md.template` if `AGENTS.md` is missing; symlinks `GEMINI.md -> AGENTS.md`; creates `.agents/{rules,skills,agents}`; adds `GEMINI.md` to `.git/info/exclude`. | Keeps one tracked instructions file (`AGENTS.md`) without polluting `git status`. |
-| `ai-review [ref]` | Runs `agy -p ... --model "claude-opus-5-5-high"` against `git diff $TARGET` (default `HEAD`). | Offloads heavy code reviews to the separate Claude/GPT quota pool. |
+| `ai-check` | Runs `gitleaks` (if installed) plus `Lint`, `Typecheck`, `Build`, and `Test` commands declared in `AGENTS.md` (or auto-detected toolchain), saving full logs to `/tmp/ai-check-<repo>.log`. | Enforces deterministic verification before LLM code review. |
+| `ai-guard` | Python stdlib `PreToolUse` hook (`--self-test` built in) enforcing `deny` on secrets and `force_ask`/`ask` on destructive or high-impact commands. | Replaces prompt-only safety wishes with deterministic runtime enforcement. |
+| `ai-review [ref]` | Runs `ai-check`, detects untracked files and `docs/SPEC.md`, verifies live model availability, and runs a structured single-pass review on `claude-opus-5-5-high`. | Prevents wasting Claude/GPT quota on broken builds and catches untracked file bugs. |
 | `ai-worktree <name>` | Creates branch `feat/<name>` in `../<repo>-<name>` via `git worktree add` and runs `ai-init`. | Isolates parallel features without disturbing the main working tree. |
 
 ---

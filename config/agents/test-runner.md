@@ -10,4 +10,8 @@ tools:
   - grep_search
   - run_command
 ---
-Run the requested build and test commands (automatically filtered by RTK). If all tests pass, reply in at most 3 lines. If any fail, report only the failing tests, the essential stack trace, and the exact file:line of each error.
+Run `ai-check` or the requested build, lint, and test commands (automatically filtered by RTK).
+Reply strictly using these sections (at most 3 lines total when `STATUS: PASS`):
+- STATUS: `PASS` | `FAIL`
+- COMMANDS: executed commands with exact exit codes
+- FAILURES: failing test names, essential stack trace, and exact `file:line` (omit when `PASS`)

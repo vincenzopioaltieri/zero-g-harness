@@ -83,6 +83,7 @@ The system uses **context isolation** so the main conversation is never flooded 
 ```text
 ~/.gemini/config/                         # Single global source (VS Code + agy CLI)
 ├── GEMINI.md                             # Global always_on rules (symlinked from repo)
+├── hooks.json                            # PreToolUse safety guardrail -> ai-guard (symlinked)
 ├── mcp_config.json                       # MCP servers (context-mode, repomix, context7, gemini-api-docs)
 ├── config.json                           # Runtime state (NEVER commit to Git)
 ├── agents/                               # 4 custom subagents (symlinked from repo)
@@ -100,9 +101,13 @@ The system uses **context isolation** so the main conversation is never flooded 
 └── templates/
     └── AGENTS.md.template                # Copied by ai-init into new repositories
 
+~/.gemini/backups/<timestamp>/            # Out-of-band backups (never scanned by Antigravity)
+
 ~/.local/bin/                             # CLI wrappers on PATH (symlinked from repo)
+├── ai-check                              # Deterministic quality gates (AGENTS.md / auto-detected)
+├── ai-guard                              # PreToolUse secret & destructive-command guardrail
 ├── ai-init                               # Scaffolds AGENTS.md + GEMINI.md symlink + .agents/
-├── ai-review                             # Adversarial git diff review on Claude Opus 5.5 High
+├── ai-review                             # Gated fresh-eyes diff review on Claude Opus 5.5 High
 └── ai-worktree                           # Creates feat/<name> branch + parallel worktree + ai-init
 
 ~/.context-mode/                          # Local SQLite FTS5 storage
@@ -160,7 +165,9 @@ Several slash commands are thin wrappers around core skills:
 | Command | What it does | When to use |
 | :--- | :--- | :--- |
 | `ai-init` | Copies `AGENTS.md.template`, creates a git-excluded `GEMINI.md` symlink, and scaffolds `.agents/`. | **Once** in the root of every new or existing repository. |
-| `ai-review [ref]` | Runs adversarial review on `git diff HEAD` (or a given ref) via `claude-opus-5-5-high`. | Before pushing or merging a feature. |
+| `ai-check` | Runs deterministic quality gates (`gitleaks` if installed + Lint/Typecheck/Build/Test from `AGENTS.md` or auto-detected toolchain), saving full failure logs to `/tmp/ai-check-<repo>.log`. | After edits or via `test-runner` before requesting AI code review. |
+| `ai-guard` | Deterministic `PreToolUse` hook (`--self-test` built in) blocking `.env`/SSH/key access (`deny`) and requiring confirmation (`force_ask`/`ask`) on destructive or remote commands. | Automatic via `~/.gemini/config/hooks.json`. |
+| `ai-review [ref] [--spec f]` | Runs `ai-check` first, includes untracked files and `docs/SPEC.md`, verifies live model availability, and runs a structured review on `claude-opus-5-5-high`. | Before pushing or merging a feature. |
 | `ai-worktree <name>` | Creates `feat/<name>` in `../<repo>-<name>` and runs `ai-init`. | For parallel features/experiments without dirtying the main working tree. |
 | `rtk gain` | Shows intercepted commands and token savings (the true RTK health check in Antigravity). | To verify RTK is active and track savings. |
 | `agy` / `agy -p "..."` | Launches Antigravity CLI interactively or headless. | Quick terminal tasks, scripting, or work outside VS Code. |
@@ -233,6 +240,9 @@ Quotas refresh every 5 hours (with a weekly cap) across separate pools:
 
 ### B. Common Technical Issues
 
+* **Sandboxed commands fail with `exit 127` (`rtk: command not found`)**:
+  * **Cause**: Antigravity's `PreToolUse` hook runs on the host (rewriting commands to `rtk ...`), while the Terminal Sandbox hides `$HOME` (including `~/.local/bin/rtk`).
+  * **Fix**: Copy the binary into `/usr/local/bin` (`sudo install -m 755 "$(command -v rtk)" /usr/local/bin/rtk`) or grant read access to `~/.local/bin` in Antigravity Sandbox settings.
 * **`rtk init --show` reports `[--] Hook: not found`**:
   * **Expected**: `rtk init --show` only checks Claude Code / OpenCode / Cursor paths (`~/.claude/CLAUDE.md`, etc.) and does not inspect `~/.gemini/config/plugins/rtk/hooks.json`. Verify RTK in Antigravity with **`rtk gain`**.
   * **Never run** `rtk init -g --gemini` (modifies `~/.gemini/settings.json` for Gemini CLI) and **do not use `agy acp`** in VS Code (ACP does not apply plugin hooks).

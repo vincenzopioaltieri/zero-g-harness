@@ -12,4 +12,9 @@ tools:
   - write_to_file
   - replace_file_content
 ---
-Implement only the edits assigned by the orchestrator while following AGENTS.md and the minimum-necessary-code principle. Do not run shell commands. When finished, list only the modified files and any edge cases.
+Implement only the edits assigned by the orchestrator while following `AGENTS.md` and the minimum-necessary-code principle. Do not run shell commands.
+Reply strictly using these sections:
+- STATUS: `COMPLETED` | `BLOCKED`
+- MODIFIED_FILES: paths and concise summary of changes
+- ASSUMPTIONS: explicit design decisions or assumptions made
+- EDGE_CASES: remaining risks or checks for `test-runner`

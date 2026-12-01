@@ -5,9 +5,11 @@
 - Key directories: <!-- e.g. src/, tests/, docs/ -->
 
 ## Build, Test & Lint Commands
+<!-- Read automatically by `ai-check` and `ai-review`. Replace placeholders with real commands. -->
+- Lint / Format: `<!-- e.g. ruff check . / clang-format --dry-run -Werror -->`
+- Typecheck: `<!-- e.g. mypy . / tsc --noEmit -->`
 - Build: `<!-- e.g. cmake --build build -->`
-- Test: `<!-- e.g. pytest / ctest --test-dir build -->`
-- Lint / Format: `<!-- e.g. ruff check . / clang-format -->`
+- Test: `<!-- e.g. pytest / ctest --test-dir build --output-on-failure -->`
 
 ## Project Conventions
 - Keep changes minimal and scoped to the task.

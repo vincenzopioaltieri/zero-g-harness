@@ -1,5 +1,90 @@
 #!/usr/bin/env bash
-set -e
-TARGET="${1:-HEAD}"
-echo "Starting adversarial code review (Claude/GPT quota pool)..."
-agy -p "Run a rigorous code review on the changes in 'git diff $TARGET' against AGENTS.md. Do not spawn subagents; review the diff directly in a single pass. Look for logic bugs, security vulnerabilities, regressions, and missing tests. Cite exact file:line for every finding." --model "claude-opus-5-5-high"
+# Fresh-eyes single-pass code review gated by deterministic quality checks.
+# Usage: ai-review [git-ref] [--spec <file>] [--model <model-id>] [--skip-checks]
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")" && pwd)"
+TARGET="HEAD"
+SPEC_FILE=""
+MODEL="claude-opus-5-5-high"
+RUN_CHECKS=true
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --spec)
+      SPEC_FILE="${2:?Missing argument for --spec}"
+      shift 2
+      ;;
+    --model)
+      MODEL="${2:?Missing argument for --model}"
+      shift 2
+      ;;
+    --skip-checks)
+      RUN_CHECKS=false
+      shift
+      ;;
+    -h|--help)
+      echo "Usage: ai-review [git-ref] [--spec <file>] [--model <model-id>] [--skip-checks]"
+      exit 0
+      ;;
+    -*)
+      echo "[ERR] Unknown flag: $1" >&2
+      exit 1
+      ;;
+    *)
+      TARGET="$1"
+      shift
+      ;;
+  esac
+done
+
+if [ -z "$SPEC_FILE" ] && [ -f "docs/SPEC.md" ]; then
+  SPEC_FILE="docs/SPEC.md"
+fi
+
+UNTRACKED="$(git ls-files --others --exclude-standard)"
+if git diff --quiet "$TARGET" -- 2>/dev/null && [ -z "$UNTRACKED" ]; then
+  echo "[SKIP] No tracked or untracked changes relative to '$TARGET'."
+  exit 0
+fi
+
+# 1. Deterministic Quality Gates (blocks AI review on broken builds/tests to save quota)
+if [ "$RUN_CHECKS" = true ] && [ -x "$SCRIPT_DIR/ai-check" ]; then
+  echo "=== Running deterministic quality gates (ai-check) ==="
+  "$SCRIPT_DIR/ai-check"
+fi
+
+# 2. Verify model availability against live agy catalog when online
+if command -v agy >/dev/null 2>&1; then
+  if MODELS_OUT="$(agy models 2>/dev/null)" && [ -n "$MODELS_OUT" ]; then
+    if ! printf '%s\n' "$MODELS_OUT" | grep -qF "$MODEL"; then
+      for fb in claude-sonnet-5-5-high gemini-4-neon-high; do
+        if printf '%s\n' "$MODELS_OUT" | grep -qF "$fb"; then
+          echo "[WARN] Model '$MODEL' not available in 'agy models'; falling back to '$fb'."
+          MODEL="$fb"
+          break
+        fi
+      done
+    fi
+  fi
+fi
+
+SPEC_CTX="Read AGENTS.md for project conventions."
+if [ -n "$SPEC_FILE" ] && [ -f "$SPEC_FILE" ]; then
+  SPEC_CTX="Read AGENTS.md and the original specification/acceptance criteria in '$SPEC_FILE'."
+fi
+
+UNTRACKED_CTX=""
+if [ -n "$UNTRACKED" ]; then
+  UNTRACKED_LIST="$(printf '%s\n' "$UNTRACKED" | head -n 30 | tr '\n' ' ')"
+  UNTRACKED_CTX="Also inspect these new untracked files (missed by git diff): ${UNTRACKED_LIST}."
+fi
+
+PROMPT="Perform an independent fresh-eyes review of 'git diff ${TARGET}' in a single pass without spawning subagents. ${SPEC_CTX} ${UNTRACKED_CTX} Deterministic quality gates have already run. Separate your review into (1) Functional & Spec Compliance and (2) Security, Memory/Concurrency & Architecture. Classify every finding strictly as [CRITICAL] (security vulnerability, data loss, crash/UB), [IMPORTANT] (functional bug, spec violation, major architectural flaw), [MINOR] (localized issue), or [SUGGESTION] (optional improvement — never blocks merge), citing exact file:line and a concrete fix. End with 'VERDICT: BLOCK' only if [CRITICAL] or [IMPORTANT] issues exist, otherwise 'VERDICT: PASS'."
+
+echo "=== Starting fresh-eyes review ($MODEL) against '$TARGET' ==="
+if ! agy -p "$PROMPT" --model "$MODEL"; then
+  rc=$?
+  echo "[ERR] ai-review exited with status $rc. If '$MODEL' quota is exhausted, retry with: ai-review $TARGET --model gemini-4-neon-high --skip-checks" >&2
+  exit "$rc"
+fi

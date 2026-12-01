@@ -40,8 +40,9 @@ Out of the box, serious multi-file coding sessions in Antigravity hit predictabl
 | **Live Library Docs (`Context7` + `gemini-api-docs`)** | Zero-install remote MCP servers fetch version-accurate documentation instead of relying on stale model memory. |
 | **Anti-Overengineering (`GEMINI.md` + `Ponytail`)** | Cuts unnecessary boilerplate and wrappers while explicitly preserving security and trust-boundary validation. |
 | **Context Isolation & Multi-Pool Quota Routing** | Pairs `Orchestrator (Neon)` + `Gemini 4 Hydrogen` for fast development, `code-auditor` (`gemini-4-neon-high`) for read-only audits, and `ai-review` (`claude-opus-5-5-high`) on the separate Claude/GPT quota pool. |
+| **Deterministic Safety & Quality Gates** | `PreToolUse` hook (`ai-guard`) blocks secret leaks and gates destructive commands; `ai-check` enforces lint/typecheck/tests before `ai-review` spends Claude quota. |
 | **Zero-Token Slash Skills** | Slash-command-only skills (`disable-model-invocation: true`) consume **0 tokens** in the system prompt until explicitly invoked. |
-| **Git-Synced Dotfiles + Health Check** | Symlinks keep VS Code, `agy` CLI, and Git automatically synchronized; `./install.sh --doctor` detects broken links, missing tools, or deprecated model IDs. |
+| **Git-Synced Dotfiles + Health Check** | Symlinks keep VS Code, `agy` CLI, and Git automatically synchronized; `./install.sh --doctor` detects broken links, stray backups, unmapped subagent tools, or deprecated model IDs. |
 
 ---
 
@@ -108,7 +109,7 @@ cd zero-g-harness
 ```
 
 > [!IMPORTANT]
-> Existing non-symlink files in `~/.gemini/config/` and `~/.local/bin/` are **automatically backed up** (`*.bak.<timestamp>`) before linking. `mcp_config.json` is copied rather than symlinked so MCP installers cannot break links during atomic rewrites.
+> Existing non-symlink files in `~/.gemini/config/` and `~/.local/bin/` are **automatically backed up** out-of-band under `~/.gemini/backups/<timestamp>/` (preventing Antigravity from scanning `.bak` files as duplicate skills/rules). `mcp_config.json` is copied rather than symlinked so MCP installers cannot break links during atomic rewrites.
 
 ### 3. Activate & Verify
 
@@ -122,7 +123,7 @@ cd zero-g-harness
 ./install.sh --doctor
 ```
 
-`--doctor` verifies all symlinks, validates `mcp_config.json` syntax, confirms `rtk` is *Rust Token Killer* (`rtk gain`) with its Antigravity plugin hook, checks required binaries on `PATH`, and validates every model ID in `config/agents/*.md` and `bin/ai-review` live against `agy models`.
+`--doctor` verifies all symlinks, validates `hooks.json` and `mcp_config.json` syntax, runs `ai-guard --self-test`, checks subagent `tools:` allowlists, scans for token-wasting stray backups, confirms `rtk` (`rtk gain` + sandbox visibility), and validates every model ID in `config/agents/*.md` and `bin/ai-review` live against `agy models`.
 
 ### 4. Daily Workflows
 
@@ -147,9 +148,12 @@ Fill in your real Build/Test/Lint commands inside `AGENTS.md` (a local git-exclu
 # Isolate a feature or refactor in a parallel Git worktree
 ai-worktree refactor-auth
 
-# Before pushing: run single-pass adversarial review on the Claude/GPT quota pool
-ai-review            # reviews git diff HEAD
-ai-review main       # reviews git diff main
+# Run deterministic quality gates (Lint -> Typecheck -> Build -> Test from AGENTS.md)
+ai-check
+
+# Before pushing: run quality gates + single-pass fresh-eyes review on the Claude/GPT quota pool
+ai-review                          # reviews git diff HEAD + untracked files
+ai-review main --spec docs/SPEC.md # reviews against main and docs/SPEC.md
 ```
 
 ### 5. Maintenance, Local Overrides & Uninstall
@@ -175,11 +179,14 @@ rtk gain                   # Measure real shell token savings (do NOT rely on rt
 zero-g-harness/
 ├── assets/                          # Vector graphics (banner, architecture, savings chart, workflow)
 ├── bin/
+│   ├── ai-check                     # -> ~/.local/bin/ai-check (deterministic quality gates)
+│   ├── ai-guard                     # -> ~/.local/bin/ai-guard (PreToolUse secret & safety guardrail)
 │   ├── ai-init                      # -> ~/.local/bin/ai-init
-│   ├── ai-review                    # -> ~/.local/bin/ai-review (single-pass Claude Opus 5.5 High)
+│   ├── ai-review                    # -> ~/.local/bin/ai-review (gated fresh-eyes review on Claude Opus 5.5 High)
 │   └── ai-worktree                  # -> ~/.local/bin/ai-worktree
 ├── config/
 │   ├── GEMINI.md                    # -> ~/.gemini/config/GEMINI.md
+│   ├── hooks.json                   # -> ~/.gemini/config/hooks.json (registers ai-guard on PreToolUse)
 │   ├── mcp_config.json              # Copied to ~/.gemini/config/mcp_config.json
 │   ├── agents/                      # -> ~/.gemini/config/agents/*.md
 │   │   ├── codebase-explorer.md     # gemini-4-hydrogen-low  | shell: off  | read-only
@@ -212,7 +219,9 @@ zero-g-harness/
 | `./install.sh --update` | Updates global `npm` MCP servers (`context-mode`, `repomix`) and `gemini-skills` git repo |
 | `./install.sh --uninstall` | Replaces repo symlinks with standalone file copies before moving or deleting the repo |
 | `ai-init` | Initializes `AGENTS.md`, git-excluded `GEMINI.md` symlink, and `.agents/{rules,skills,agents}` |
-| `ai-review [ref]` | Single-pass adversarial `git diff` review via `agy -p` on `claude-opus-5-5-high` |
+| `ai-check` | Runs deterministic quality gates (`gitleaks` if installed + Lint/Typecheck/Build/Test from `AGENTS.md` or toolchain fallback) |
+| `ai-guard` | Deterministic `PreToolUse` hook blocking `.env`/key leaks (`deny`) and gating destructive commands (`force_ask`/`ask`) |
+| `ai-review [ref] [--spec f]` | Runs `ai-check`, then single-pass fresh-eyes review (including untracked files & spec) on `claude-opus-5-5-high` with live fallback |
 | `ai-worktree <name>` | Creates branch `feat/<name>` in `../<repo>-<name>` and runs `ai-init` inside it |
 
 </details>
@@ -220,6 +229,7 @@ zero-g-harness/
 <details>
 <summary><strong>Known Antigravity Gotchas Already Handled</strong></summary>
 
+- **RTK inside Antigravity Terminal Sandbox (`exit 127`)**: Antigravity's sandbox hides `$HOME` (including `~/.local/bin/rtk`) while `PreToolUse` hooks run on the host. Copy the binary to a standard system path (`sudo install -m 755 "$(command -v rtk)" /usr/local/bin/rtk`) so sandboxed commands rewritten to `rtk ...` always resolve.
 - **RTK verification**: `rtk init --show` reports `[--] Hook: not found` because it only checks Claude Code / OpenCode / Cursor paths. Always verify RTK in Antigravity with **`rtk gain`** (or `./install.sh --doctor`).
 - **RTK install flag**: `install.sh` uses `rtk init -g --agent antigravity` (global plugin under `~/.gemini/config/plugins/rtk/`) and avoids `rtk init -g --gemini` (which targets Gemini CLI's `~/.gemini/settings.json`).
 - **VS Code integration**: Use the native Antigravity VS Code extension rather than `agy acp` (ACP does not apply plugin `PreToolUse` hooks).

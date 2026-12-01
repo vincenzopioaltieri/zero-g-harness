@@ -8,6 +8,7 @@
 - **Minimalism**: Implement the simplest maintainable solution. Do not introduce unrequested abstractions, wrappers, or dependencies.
 - **Surgical Edits**: Modify only the lines strictly required for the task without reformatting unrelated code.
 - **Truthfulness**: Never claim to have run tests, builds, or checks that you did not actually execute in the terminal.
+- **Bounded Recovery**: After at most 2 failed fix attempts on the same build, lint, or test error, stop retrying, preserve working-tree state, and report root-cause hypotheses to the user.
 
 ## 3. Context Efficiency (Auto-Compaction Threshold ~135k tokens)
 - **Targeted Exploration**: Before reading large files (>300 lines), use `rg -n` or `ast-grep` to locate symbols.

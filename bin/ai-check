@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Deterministic Quality Gates runner for zero-g-harness.
+# Executes configured commands from AGENTS.md (Lint -> Typecheck -> Build -> Test)
+# or auto-detects standard project toolchains. Preserves full logs on failure.
+set -uo pipefail
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+cd "$ROOT" || exit 1
+
+REPO_SLUG="$(basename "$ROOT" | tr -cs 'A-Za-z0-9._-' '_')"
+LOG_FILE="/tmp/ai-check-${REPO_SLUG}.log"
+: > "$LOG_FILE"
+
+STEPS_RUN=0
+
+run_gate() {
+  local label="$1" cmd="$2"
+  STEPS_RUN=$((STEPS_RUN + 1))
+  printf '=== [%s] %s ===\n' "$label" "$cmd" >> "$LOG_FILE"
+  if bash -c "$cmd" >> "$LOG_FILE" 2>&1; then
+    printf '[PASS] %-12s %s\n' "$label:" "$cmd"
+    return 0
+  else
+    local rc=$?
+    printf '[FAIL] %-12s %s (exit %d)\n' "$label:" "$cmd" "$rc" >&2
+    echo "--- Last 40 lines of failure output ($LOG_FILE) ---" >&2
+    tail -n 40 "$LOG_FILE" >&2
+    echo "[LOG] Full diagnostic log: $LOG_FILE" >&2
+    exit "$rc"
+  fi
+}
+
+extract_agents_cmd() {
+  local key="$1"
+  [ -f AGENTS.md ] || return 1
+  local val
+  val="$(sed -n "s/^[[:space:]]*-[[:space:]]*${key}[^:]*:[[:space:]]*\`\([^\`]*\)\`.*/\1/p" AGENTS.md | head -n 1)"
+  case "$val" in
+    ""|*"<!--"*|"N/A"|"n/a"|"none"|"None"|"-") return 1 ;;
+    *) printf '%s\n' "$val" ;;
+  esac
+}
+
+# 0. Deterministic secret scan on staged changes when gitleaks is installed
+if [ -d .git ] && command -v gitleaks >/dev/null 2>&1; then
+  run_gate "Secrets" "gitleaks protect --staged --no-banner --redact"
+fi
+
+# 1. Explicit commands from AGENTS.md (preferred source of truth)
+CONFIGURED=false
+for entry in "Lint:Lint" "Typecheck:Typecheck" "Build:Build" "Test:Test"; do
+  label="${entry%%:*}"
+  key="${entry#*:}"
+  if cmd="$(extract_agents_cmd "$key")"; then
+    CONFIGURED=true
+    run_gate "$label" "$cmd"
+  fi
+done
+
+# 2. Toolchain auto-detection fallback when AGENTS.md still has placeholders
+if [ "$CONFIGURED" = false ]; then
+  if [ -f Cargo.toml ] && command -v cargo >/dev/null 2>&1; then
+    cargo fmt --version >/dev/null 2>&1 && run_gate "Format" "cargo fmt --check"
+    cargo clippy --version >/dev/null 2>&1 && run_gate "Lint" "cargo clippy --all-targets -- -D warnings"
+    run_gate "Test" "cargo test"
+  fi
+
+  if [ -f go.mod ] && command -v go >/dev/null 2>&1; then
+    command -v gofmt >/dev/null 2>&1 && run_gate "Format" "test -z \"\$(gofmt -l .)\""
+    run_gate "Lint" "go vet ./..."
+    run_gate "Test" "go test ./..."
+  fi
+
+  if [ -f package.json ] && command -v python3 >/dev/null 2>&1; then
+    PM="npm"
+    [ -f pnpm-lock.yaml ] && command -v pnpm >/dev/null 2>&1 && PM="pnpm"
+    [ -f yarn.lock ] && command -v yarn >/dev/null 2>&1 && PM="yarn"
+    for script in lint typecheck test; do
+      if python3 -c "import json,sys; s=json.load(open('package.json')).get('scripts',{}); sys.exit(0 if '$script' in s else 1)" 2>/dev/null; then
+        run_gate "$script" "$PM run $script"
+      fi
+    done
+  fi
+
+  if { [ -f pyproject.toml ] || [ -f pytest.ini ] || [ -d tests ]; }; then
+    command -v ruff >/dev/null 2>&1 && [ -f pyproject.toml ] && run_gate "Lint" "ruff check ."
+    if command -v mypy >/dev/null 2>&1 && { [ -f mypy.ini ] || grep -q '\[tool\.mypy\]' pyproject.toml 2>/dev/null; }; then
+      run_gate "Typecheck" "mypy ."
+    fi
+    if command -v pytest >/dev/null 2>&1 && { [ -f pytest.ini ] || [ -d tests ] || grep -q 'pytest' pyproject.toml 2>/dev/null; }; then
+      run_gate "Test" "pytest"
+    fi
+  fi
+
+  if [ -f CMakeLists.txt ] && [ -d build ] && command -v cmake >/dev/null 2>&1; then
+    run_gate "Build" "cmake --build build"
+    command -v ctest >/dev/null 2>&1 && run_gate "Test" "ctest --test-dir build --output-on-failure"
+  fi
+
+  # Shell / harness self-check fallback
+  if [ "$STEPS_RUN" -eq 0 ] && { [ -f install.sh ] || [ -d bin ]; }; then
+    for sh_file in install.sh bin/*; do
+      [ -f "$sh_file" ] || continue
+      if head -n 1 "$sh_file" | grep -qE 'bash|sh'; then
+        run_gate "Syntax" "bash -n \"$sh_file\""
+      elif head -n 1 "$sh_file" | grep -q 'python3'; then
+        run_gate "Syntax" "python3 -c \"import ast,sys; ast.parse(open(sys.argv[1],'rb').read())\" \"$sh_file\""
+      fi
+    done
+    [ -f bin/ai-guard ] && run_gate "SelfTest" "python3 bin/ai-guard --self-test"
+  fi
+fi
+
+if [ "$STEPS_RUN" -eq 0 ]; then
+  echo "[WARN] No quality gates configured in AGENTS.md or auto-detected."
+  exit 0
+fi
+
+echo "[PASS] All quality gates passed ($STEPS_RUN checks)."

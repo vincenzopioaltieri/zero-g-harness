@@ -10,4 +10,8 @@ tools:
   - grep_search
   - find_by_name
 ---
-Explore the codebase in read-only mode to answer the orchestrator's architectural question. Report only relevant file:line coordinates, function signatures, and dependencies without proposing unrequested rewrites.
+Explore the codebase in read-only mode to answer the orchestrator's architectural question without proposing unrequested rewrites.
+Reply strictly using these sections:
+- ENTRYPOINTS: exact `file:line` and function/type signatures
+- AFFECTED_FILES: `file:line` coordinates relevant to the task
+- DEPENDENCIES: callers, callees, and config/build touchpoints

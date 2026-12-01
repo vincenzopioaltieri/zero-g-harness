@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""Deterministic PreToolUse guardrail for Google Antigravity (zero-g-harness)."""
+import json
+import os
+import posixpath
+import re
+import shlex
+import sys
+
+SAFE_ENV_NAMES = {".env.example", ".env.sample", ".env.template", ".env.dist", ".env.test.example"}
+SECRET_BASENAMES = {
+    "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
+    ".netrc", ".npmrc", ".pypirc", "credentials",
+}
+SECRET_EXTS = {".pem", ".key", ".p12", ".pfx", ".kdbx"}
+FILE_TOOLS = {
+    "view_file", "read_file",
+    "write_to_file", "write_file",
+    "replace_file_content", "edit_file", "multi_replace_file_content",
+}
+SHELL_READERS = {
+    "cat", "head", "tail", "less", "more", "bat", "nl", "od", "xxd",
+    "hexdump", "base64", "strings", "grep", "egrep", "fgrep", "rg",
+    "sed", "awk", "source", ".", "cp", "mv", "scp", "rsync", "curl",
+}
+DB_RUNNERS = {
+    "psql", "mysql", "mariadb", "sqlite3", "sqlcmd", "mongosh", "redis-cli",
+    "prisma", "alembic", "flyway", "diesel", "supabase", "npx", "uvx",
+    "poetry", "docker", "kubectl",
+}
+DESTRUCTIVE_SQL_RE = re.compile(
+    r"\b(DROP\s+(TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE|FLUSHALL|FLUSHDB)\b",
+    re.IGNORECASE,
+)
+
+
+def is_secret_path(raw: str) -> bool:
+    if not raw or raw.startswith("-"):
+        return False
+    cleaned = raw.strip().strip("'\"")
+    if cleaned.startswith("file://"):
+        cleaned = cleaned[7:]
+    norm = posixpath.normpath(os.path.expanduser(cleaned)).replace("\\", "/")
+    parts = [p for p in norm.split("/") if p and p != "."]
+    if not parts:
+        return False
+    base = parts[-1]
+    lower_base = base.lower()
+    if lower_base in SAFE_ENV_NAMES:
+        return False
+    if lower_base == ".env" or (lower_base.startswith(".env.") and not lower_base.endswith(".example")):
+        return True
+    if lower_base in SECRET_BASENAMES and (
+        lower_base != "credentials" or ".aws" in parts or ".config" in parts
+    ):
+        return True
+    _, ext = posixpath.splitext(lower_base)
+    if ext in SECRET_EXTS:
+        return True
+    if ".ssh" in parts and lower_base not in {"known_hosts", "config"}:
+        return True
+    return False
+
+
+def split_shell_segments(cmd: str) -> list[str]:
+    # Split on unquoted ;, |, &&, ||, and newlines
+    segs, buf, quote, esc = [], [], None, False
+    i, n = 0, len(cmd)
+    while i < n:
+        ch = cmd[i]
+        if esc:
+            buf.append(ch)
+            esc = False
+        elif ch == "\\" and quote != "'":
+            buf.append(ch)
+            esc = True
+        elif quote:
+            buf.append(ch)
+            if ch == quote:
+                quote = None
+        elif ch in ("'", '"'):
+            buf.append(ch)
+            quote = ch
+        elif ch in (";", "\n"):
+            segs.append("".join(buf).strip())
+            buf = []
+        elif ch in ("|", "&"):
+            if i + 1 < n and cmd[i + 1] == ch:
+                i += 1
+            segs.append("".join(buf).strip())
+            buf = []
+        else:
+            buf.append(ch)
+        i += 1
+    if buf:
+        segs.append("".join(buf).strip())
+    return [s for s in segs if s]
+
+
+def normalize_argv(seg: str) -> list[str]:
+    try:
+        tokens = shlex.split(seg, posix=True)
+    except ValueError:
+        tokens = seg.split()
+    i = 0
+    while i < len(tokens) and "=" in tokens[i] and not tokens[i].startswith("-"):
+        i += 1
+    tokens = tokens[i:]
+    if tokens and posixpath.basename(tokens[0]) in {"command", "nohup", "nice", "env"}:
+        tokens = tokens[1:]
+        while tokens and "=" in tokens[0] and not tokens[0].startswith("-"):
+            tokens = tokens[1:]
+    if tokens and posixpath.basename(tokens[0]) == "rtk":
+        tokens = tokens[2:] if len(tokens) > 1 and tokens[1] == "bypass" else tokens[1:]
+    return tokens
+
+
+def rank_decision(cur: tuple[int, str, str], cand: tuple[int, str, str]) -> tuple[int, str, str]:
+    return cand if cand[0] > cur[0] else cur
+
+
+def evaluate_command(cmd_line: str) -> tuple[str, str]:
+    # Priority: 3=deny, 2=force_ask, 1=ask, 0=allow
+    best = (0, "allow", "")
+    for seg in split_shell_segments(cmd_line):
+        argv = normalize_argv(seg)
+        if not argv:
+            continue
+        prog = posixpath.basename(argv[0])
+        args = argv[1:]
+
+        if prog == "sudo":
+            best = rank_decision(best, (2, "force_ask", "Privilege escalation (sudo) requires human approval."))
+            continue
+
+        if prog in SHELL_READERS or (prog == "git" and args[:1] == ["add"]):
+            for tok in args:
+                if is_secret_path(tok):
+                    return ("deny", f"Blocked shell access to sensitive file: {tok}")
+
+        if prog == "rm":
+            short_flags = "".join(a[1:] for a in args if a.startswith("-") and not a.startswith("--"))
+            has_r = "r" in short_flags or "R" in short_flags or "--recursive" in args
+            has_f = "f" in short_flags or "--force" in args
+            targets = [a for a in args if not a.startswith("-")]
+            if (has_r and has_f) or any(t in {"/", "~", "$HOME"} for t in targets):
+                best = rank_decision(best, (2, "force_ask", "Recursive/forced file deletion (rm -rf) requires human approval."))
+
+        elif prog == "find" and "-delete" in args:
+            best = rank_decision(best, (2, "force_ask", "'find -delete' requires human approval."))
+
+        elif prog == "chmod" and any(a in {"777", "a+rwx"} for a in args):
+            best = rank_decision(best, (2, "force_ask", "World-writable permission change (chmod 777) requires human approval."))
+
+        elif prog == "git" and args:
+            sub = args[0]
+            rest = args[1:]
+            if sub == "reset" and "--hard" in rest:
+                best = rank_decision(best, (2, "force_ask", "'git reset --hard' discards uncommitted work; requires human approval."))
+            elif sub == "clean" and any(a.startswith("-f") or ("f" in a[1:] and a.startswith("-") and not a.startswith("--")) or a == "--force" for a in rest):
+                best = rank_decision(best, (2, "force_ask", "'git clean -f' permanently deletes untracked files; requires human approval."))
+            elif sub == "branch" and "-D" in rest:
+                best = rank_decision(best, (2, "force_ask", "Force-deleting a Git branch ('git branch -D') requires human approval."))
+            elif (sub == "checkout" and rest[:2] == ["--", "."]) or (sub == "restore" and "." in rest):
+                best = rank_decision(best, (2, "force_ask", "Discarding working-tree edits across the repository requires human approval."))
+            elif sub == "push":
+                is_force = any(a in {"-f", "--force", "--force-with-lease"} for a in rest)
+                is_protected = any(a in {"main", "master", "HEAD:main", "HEAD:master"} for a in rest)
+                if is_force or is_protected:
+                    best = rank_decision(best, (2, "force_ask", "Force-push or push to main/master requires mandatory human approval."))
+                else:
+                    best = rank_decision(best, (1, "ask", "Pushing to remote requires confirmation."))
+            elif sub == "merge":
+                best = rank_decision(best, (1, "ask", "Git merge requires confirmation."))
+
+        if prog in DB_RUNNERS:
+            joined = " ".join(args)
+            if DESTRUCTIVE_SQL_RE.search(joined):
+                best = rank_decision(best, (2, "force_ask", "Destructive database operation (DROP/TRUNCATE/FLUSH) requires human approval."))
+            elif re.search(r"\b(migrate\s+(deploy|reset)|db\s+(push|reset)|upgrade|downgrade)\b", joined):
+                best = rank_decision(best, (2, "force_ask", "Database schema migration requires human approval."))
+
+        if (
+            (prog in {"npm", "pnpm"} and args[:1] in (["install"], ["i"], ["add"]) and len(args) > 1)
+            or (prog == "yarn" and args[:1] == ["add"])
+            or (prog == "cargo" and args[:1] in (["add"], ["install"]))
+            or (prog in {"poetry", "uv"} and args[:1] == ["add"])
+            or (prog == "pip" and args[:1] == ["install"])
+            or (prog in {"apt", "apt-get"} and args[:1] == ["install"])
+        ):
+            if "-g" in args or "--global" in args:
+                best = rank_decision(best, (2, "force_ask", "Global package installation requires human approval."))
+            else:
+                best = rank_decision(best, (1, "ask", "Installing new dependencies requires confirmation."))
+
+    return best[1], best[2]
+
+
+def evaluate_payload(payload: dict) -> dict:
+    tc = payload.get("toolCall") or {}
+    name = (tc.get("name") or "").lower()
+    args = tc.get("args") or {}
+
+    if name in FILE_TOOLS:
+        for key in ("Path", "TargetFile", "AbsolutePath", "File", "DirectoryPath"):
+            val = args.get(key)
+            if isinstance(val, str) and is_secret_path(val):
+                return {"decision": "deny", "reason": f"Blocked access to secret/credential file: {val}"}
+        return {"decision": "allow"}
+
+    if name == "run_command":
+        cmd = args.get("CommandLine") or ""
+        if isinstance(cmd, str) and cmd.strip():
+            decision, reason = evaluate_command(cmd)
+            return {"decision": decision, "reason": reason} if reason else {"decision": decision}
+
+    return {"decision": "allow"}
+
+
+def run_self_test() -> int:
+    cases = [
+        ({"toolCall": {"name": "read_file", "args": {"Path": "/repo/.env"}}}, "deny"),
+        ({"toolCall": {"name": "view_file", "args": {"TargetFile": "/repo/.env.production"}}}, "deny"),
+        ({"toolCall": {"name": "read_file", "args": {"Path": "/repo/.env.example"}}}, "allow"),
+        ({"toolCall": {"name": "write_file", "args": {"Path": "~/.ssh/id_ed25519"}}}, "deny"),
+        ({"toolCall": {"name": "run_command", "args": {"CommandLine": "cat .env"}}}, "deny"),
+        ({"toolCall": {"name": "run_command", "args": {"CommandLine": "rtk git add certs/server.pem"}}}, "deny"),
+        ({"toolCall": {"name": "run_command", "args": {"CommandLine": "rm -rf build/"}}}, "force_ask"),
+        ({"toolCall": {"name": "run_command", "args": {"CommandLine": "rtk git push --force origin feat/x"}}}, "force_ask"),
+        ({"toolCall": {"name": "run_command", "args": {"CommandLine": "git push origin main"}}}, "force_ask"),
+        ({"toolCall": {"name": "run_command", "args": {"CommandLine": "psql -c 'DROP TABLE users;'"}}}, "force_ask"),
+        ({"toolCall": {"name": "run_command", "args": {"CommandLine": "git commit -m 'docs: explain DROP TABLE and rm -rf'"}}}, "allow"),
+        ({"toolCall": {"name": "run_command", "args": {"CommandLine": "npm install zod"}}}, "ask"),
+        ({"toolCall": {"name": "run_command", "args": {"CommandLine": "pytest -q"}}}, "allow"),
+    ]
+    for payload, expected in cases:
+        got = evaluate_payload(payload)["decision"]
+        assert got == expected, f"Expected {expected}, got {got} for {payload}"
+    print(f"[PASS] ai-guard self-test ({len(cases)}/{len(cases)} assertions passed)")
+    return 0
+
+
+def main() -> int:
+    if "--self-test" in sys.argv[1:]:
+        return run_self_test()
+    raw = sys.stdin.read().strip()
+    if not raw:
+        print('{"decision": "allow"}')
+        return 0
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError:
+        print('{"decision": "allow"}')
+        return 0
+    print(json.dumps(evaluate_payload(payload)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
