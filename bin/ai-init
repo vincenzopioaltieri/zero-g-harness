@@ -6,7 +6,11 @@ if [ ! -f AGENTS.md ]; then
 fi
 ln -sf AGENTS.md GEMINI.md
 mkdir -p .agents/{rules,skills,agents}
-if [ -d .git ]; then
-  grep -qxF "GEMINI.md" .git/info/exclude || echo "GEMINI.md" >> .git/info/exclude
+if EXCLUDE_FILE="$(git rev-parse --git-path info/exclude 2>/dev/null)" && [ -n "$EXCLUDE_FILE" ]; then
+  mkdir -p "$(dirname "$EXCLUDE_FILE")"
+  touch "$EXCLUDE_FILE"
+  for entry in "GEMINI.md" ".agents/study/"; do
+    grep -qxF "$entry" "$EXCLUDE_FILE" || echo "$entry" >> "$EXCLUDE_FILE"
+  done
 fi
 echo "[OK] Repository ready. Open VS Code or agy and run /setup-matt-pocock-skills."

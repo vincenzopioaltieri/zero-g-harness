@@ -101,7 +101,7 @@ cd zero-g-harness
 # Option B — Lightweight profile (GEMINI.md, RTK, Ponytail, ai-*, code-auditor, test-runner, remote docs MCP only)
 ./install.sh --minimal
 
-# Add optional modules (C/C++/ARM Cortex-M3/RISC-V/gem5 rule + university oral-exam tutor skill)
+# Add optional modules (C/C++/ARM Cortex-M3/RISC-V/gem5 rule + codebase/AI study tutor skill)
 ./install.sh --with-optional
 
 # Symlinks & mcp_config.json only (if upstream tools are already installed)
@@ -197,7 +197,7 @@ zero-g-harness/
 │   │   └── AGENTS.md.template       # -> ~/.gemini/config/templates/AGENTS.md.template
 │   └── optional/                    # Installed with --with-optional
 │       ├── rules/cpp-embedded-gem5.md
-│       └── skills/academic-tutor/SKILL.md
+│       └── skills/code-tutor/{SKILL.md,STUDY-INDEX.md}
 ├── install.sh                       # Idempotent installer (--minimal, --links-only, --with-optional, --doctor, --update, --uninstall)
 ├── GUIDE.md                         # Full operational guide, prompts & quota fallback playbook
 ├── STRUCTURE.md                     # Technical filesystem audit & skill dependency graph
@@ -213,12 +213,12 @@ zero-g-harness/
 | :--- | :--- |
 | `./install.sh` | Full install: symlinks + `mcp_config.json` + upstream tools & skills |
 | `./install.sh --minimal` | Lightweight core: `GEMINI.md`, `RTK`, `Ponytail`, `ai-*`, `code-auditor`, `test-runner`, remote docs MCP (`context7` + `gemini-api-docs`) |
-| `./install.sh --with-optional` | Also links `cpp-embedded-gem5.md` rule and `academic-tutor` skill |
+| `./install.sh --with-optional` | Also links `cpp-embedded-gem5.md` rule and `code-tutor` skill |
 | `./install.sh --links-only` | Creates symlinks & copies `mcp_config.json` without reinstalling upstream packages |
 | `./install.sh --doctor` | Read-only health check across symlinks, JSON, RTK, binaries, and live `agy models` |
 | `./install.sh --update` | Updates global `npm` MCP servers (`context-mode`, `repomix`) and `gemini-skills` git repo |
 | `./install.sh --uninstall` | Replaces repo symlinks with standalone file copies before moving or deleting the repo |
-| `ai-init` | Initializes `AGENTS.md`, git-excluded `GEMINI.md` symlink, and `.agents/{rules,skills,agents}` |
+| `ai-init` | Initializes `AGENTS.md`, git-excluded `GEMINI.md` & `.agents/study/` (works in worktrees), and `.agents/{rules,skills,agents}` |
 | `ai-check` | Runs deterministic quality gates (`gitleaks` if installed + Lint/Typecheck/Build/Test from `AGENTS.md` or toolchain fallback) |
 | `ai-guard` | Deterministic `PreToolUse` hook blocking `.env`/key leaks (`deny`) and gating destructive commands (`force_ask`/`ask`) |
 | `ai-review [ref] [--spec f]` | Runs `ai-check`, then single-pass fresh-eyes review (including untracked files & spec) on `claude-opus-5-5-high` with live fallback |

@@ -184,8 +184,8 @@ Several slash commands are thin wrappers around core skills:
   * `/ponytail-review` / `/code-review`: Diff review (minimalism/bugs or dual-axis Standards + Spec).
   * `/ponytail-audit` / `/ponytail-debt`: Whole-repo audit or `shortcut:` debt ledger.
   * `/improve-codebase-architecture` / `/domain-modeling` / `/diagnosing-bugs`: Deepening modules, domain modeling, and systematic root-cause analysis.
-* **Study & Oral Exam Prep (Optional)**:
-  * `/academic-tutor`: Maps theory → code, traces `file:line` and in-memory structures, explains trade-offs, and generates 2 oral-exam questions with answers.
+* **Study & Codebase Defense (Optional)**:
+  * `/code-tutor`: Interactive codebase tutor for large repositories, end-to-end software/AI workflows, and paper-to-code implementations (`Map`, `Trace`, and `Drill` modes, active-recall checkpoints, and optional `.agents/study/index.md` spaced-review tracking).
 * **Gemini API & Diagnostics**:
   * `/gemini-api-dev`, `/gemini-live-api-dev`, `/gemini-omni-flash-api`, `/gemini-api-cli`: Up-to-date Google Gemini SDK patterns.
   * `/ctx-stats` / `/ctx-doctor`: Context Mode FTS5 stats and health check.
@@ -219,8 +219,10 @@ Several slash commands are thin wrappers around core skills:
    > *"Apply `/improve-codebase-architecture` on module X keeping the diff minimal (`ponytail.md`); delegate regression builds/tests to `test-runner` and run a read-only final audit with `code-auditor`."*
 3. Run `ai-review` from the terminal before merging.
 
-### 5. Oral Exam / Deep-Dive Study (Optional Skill)
-> *"Activate `/academic-tutor` on `src/pipeline.cpp` and `src/cache.cpp`: connect each component to theoretical principles, trace `file:line` for how data structures mutate in memory, justify design trade-offs, and ask 2 tough oral-exam questions with rigorous answers."*
+### 5. Large-Codebase Study, AI Workflows & Project Code Defense (Optional Skill)
+> *"Activate `/code-tutor` in **Map** mode on this repository: build a Macro/Meso mental model of the training and inference workflow with a Mermaid diagram, propose a study order, and save the dependency index in `.agents/study/index.md`."*
+> *"Use `/code-tutor` in **Trace** mode on the attention and loss path (`src/model.py`, `src/train.py`): follow one batch end-to-end with tensor shapes, `file:line`, and theory-vs-code deltas, then switch to **Drill** mode for a project code defense."*
+> *"Resume `/code-tutor` in **Drill** mode from `.agents/study/index.md`: quiz me on the highest-priority due topics targeting my `Open Gaps`, then update scores and review dates."*
 
 ---
 

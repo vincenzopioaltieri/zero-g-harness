@@ -29,7 +29,7 @@ Usage: ./install.sh [OPTIONS]
 Options:
   --minimal        Lightweight profile (GEMINI.md, RTK, Ponytail, ai-*, code-auditor, test-runner, remote docs MCP)
   --links-only     Only create symlinks and copy mcp_config.json (skip upstream installs)
-  --with-optional  Also symlink optional modules (cpp-embedded-gem5 rule, academic-tutor skill)
+  --with-optional  Also symlink optional modules (cpp-embedded-gem5 rule, code-tutor skill)
   --doctor         Run health check on symlinks, RTK, MCP config, binaries, and live agy model IDs
   --update         Update installed upstream MCP servers and git plugins
   --uninstall      Replace repo symlinks with regular file copies (safe before deleting repo)
@@ -271,7 +271,7 @@ if [ "$UNINSTALL" = true ]; then
   unlink_to_copy "$AGY_CFG/hooks.json"
   unlink_to_copy "$AGY_CFG/templates/AGENTS.md.template"
   unlink_to_copy "$AGY_CFG/rules/cpp-embedded-gem5.md"
-  unlink_to_copy "$AGY_CFG/skills/academic-tutor"
+  unlink_to_copy "$AGY_CFG/skills/code-tutor"
   for f in "$REPO_DIR"/config/agents/*.md; do
     unlink_to_copy "$AGY_CFG/agents/$(basename "$f")"
   done
@@ -318,7 +318,11 @@ done
 
 if [ "$WITH_OPTIONAL" = true ]; then
   link_item "$REPO_DIR/config/optional/rules/cpp-embedded-gem5.md" "$AGY_CFG/rules/cpp-embedded-gem5.md"
-  link_item "$REPO_DIR/config/optional/skills/academic-tutor" "$AGY_CFG/skills/academic-tutor"
+  if [ -L "$AGY_CFG/skills/academic-tutor" ] && [ ! -e "$AGY_CFG/skills/academic-tutor" ]; then
+    rm "$AGY_CFG/skills/academic-tutor"
+    echo "[CLEAN] Removed legacy dangling symlink $AGY_CFG/skills/academic-tutor"
+  fi
+  link_item "$REPO_DIR/config/optional/skills/code-tutor" "$AGY_CFG/skills/code-tutor"
 fi
 
 # mcp_config.json is copied (not symlinked) because MCP installers may rewrite it atomically
