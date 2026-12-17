@@ -8,7 +8,9 @@ import { join } from "node:path"
 
 type GuardVerdict = { decision?: string; reason?: string }
 
+const GUARD_TIMEOUT_MS = 10_000
 let warnedMissing = false
+let cachedPyBin: string | null = null
 
 function resolveGuardScript(): string | null {
   const homes = [process.env.ZERO_G_HOME, homedir()].filter((h): h is string => Boolean(h))
@@ -28,7 +30,8 @@ function resolveGuardScript(): string | null {
 
 function runGuard(scriptPath: string, toolName: string, input: unknown): Promise<GuardVerdict> {
   // Put `py` first on win32 to bypass the Microsoft Store `python.exe` App Execution Alias (exit 9009)
-  const pyBins = process.platform === "win32" ? ["py", "python", "python3"] : ["python3", "python"]
+  const defaultBins = process.platform === "win32" ? ["py", "python", "python3"] : ["python3", "python"]
+  const pyBins = cachedPyBin ? [cachedPyBin, ...defaultBins.filter((b) => b !== cachedPyBin)] : defaultBins
   const payload = JSON.stringify({ tool: toolName, input: input ?? {} })
 
   const trySpawn = (idx: number): Promise<GuardVerdict> =>
@@ -53,10 +56,10 @@ function runGuard(scriptPath: string, toolName: string, input: unknown): Promise
       const child = spawn(bin, args, { stdio: ["pipe", "pipe", "ignore"], windowsHide: true })
       let out = ""
       const timer = setTimeout(() => {
-        console.warn("[ai-guard] timed out after 4000ms; failing open")
+        console.warn(`[ai-guard] timed out after ${GUARD_TIMEOUT_MS}ms; failing open`)
         child.kill()
         finish({ decision: "allow" })
-      }, 4000)
+      }, GUARD_TIMEOUT_MS)
 
       child.stdin.on("error", () => {})
       child.stdout.setEncoding("utf8")
@@ -64,12 +67,15 @@ function runGuard(scriptPath: string, toolName: string, input: unknown): Promise
         out += chunk
       })
       child.on("error", () => {
+        if (cachedPyBin === bin) cachedPyBin = null
         finish(trySpawn(idx + 1))
       })
       child.on("close", (code) => {
         if (code !== 0) {
+          if (cachedPyBin === bin) cachedPyBin = null
           return finish(trySpawn(idx + 1))
         }
+        cachedPyBin = bin
         if (!out.trim()) return finish({ decision: "allow" })
         try {
           finish(JSON.parse(out.trim()) as GuardVerdict)

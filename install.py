@@ -641,13 +641,13 @@ def upsert_nested_pretool_hook(
         return
 
     if flat_cursor:
-        entry = {"matcher": matcher, "command": command, "timeout": 5}
+        entry = {"matcher": matcher, "command": command, "timeout": 10 if IS_WIN else 5}
         arr[:] = [e for e in arr if not (isinstance(e, dict) and "ai-guard" in str(e.get("command", "")))]
         arr.insert(0, entry)
     else:
         entry = {
             "matcher": matcher,
-            "hooks": [{"type": "command", "command": command, "timeout": 5}],
+            "hooks": [{"type": "command", "command": command, "timeout": 10 if IS_WIN else 5}],
         }
         cleaned = []
         for item in arr:
@@ -752,7 +752,7 @@ def configure_antigravity(repo_dir: Path, paths: HarnessPaths, minimal: bool, wi
                             {
                                 "type": "command",
                                 "command": guard_command_for(paths, "antigravity"),
-                                "timeout": 5,
+                                "timeout": 10,
                             }
                         ],
                     }
@@ -996,7 +996,7 @@ def configure_copilot(
                 {
                     "type": "command",
                     "command": guard_command_for(paths, "auto"),
-                    "timeoutSec": 5,
+                    "timeoutSec": 10 if IS_WIN else 5,
                 }
             ]
         },
@@ -1008,7 +1008,7 @@ def configure_copilot(
                 {
                     "type": "command",
                     "command": guard_command_for(paths, "auto"),
-                    "timeout": 5,
+                    "timeout": 10 if IS_WIN else 5,
                 }
             ]
         },
