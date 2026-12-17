@@ -1,12 +1,55 @@
-#!/usr/bin/env bash
-set -e
-BRANCH_NAME="${1:-}"
-if [ -z "$BRANCH_NAME" ]; then
-  echo "Usage: ai-worktree <feature-name>"
-  exit 1
-fi
-REPO_NAME=$(basename "$(git rev-parse --show-toplevel)")
-WT_PATH="../${REPO_NAME}-${BRANCH_NAME}"
-git worktree add -b "feat/${BRANCH_NAME}" "$WT_PATH"
-(cd "$WT_PATH" && ai-init)
-echo "[OK] Isolated worktree created at: $WT_PATH"
+#!/usr/bin/env python3
+"""Cross-platform isolated Git worktree creator for zero-g-harness."""
+from __future__ import annotations
+
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+def main() -> int:
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help") or not sys.argv[1].strip():
+        print("Usage: ai-worktree <feature-name>")
+        return 0 if len(sys.argv) >= 2 and sys.argv[1] in ("-h", "--help") else 1
+
+    raw_name = sys.argv[1].strip()
+    if raw_name.startswith("feat/"):
+        raw_name = raw_name[5:]
+    dir_slug = re.sub(r"[^A-Za-z0-9._-]+", "-", raw_name).strip("-.")
+    if not raw_name or not dir_slug or ".." in raw_name:
+        print(f"[ERR] Invalid feature name: '{sys.argv[1]}'", file=sys.stderr)
+        return 1
+
+    top = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+    )
+    if top.returncode != 0 or not top.stdout.strip():
+        print("[ERR] Not inside a Git repository.", file=sys.stderr)
+        return 1
+
+    repo_root = Path(top.stdout.strip())
+    wt_path = repo_root.parent / f"{repo_root.name}-{dir_slug}"
+
+    rc = subprocess.run(
+        ["git", "worktree", "add", "-b", f"feat/{raw_name}", str(wt_path)]
+    ).returncode
+    if rc != 0:
+        return rc
+
+    script_dir = Path(__file__).resolve().parent
+    for cand in (script_dir / "ai-init.py", script_dir / "ai-init"):
+        if cand.is_file():
+            init_rc = subprocess.run([sys.executable, str(cand)], cwd=str(wt_path)).returncode
+            if init_rc != 0:
+                return init_rc
+            break
+
+    print(f"[OK] Isolated worktree created at: {wt_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

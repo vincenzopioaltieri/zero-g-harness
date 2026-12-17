@@ -3,19 +3,20 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Antigravity-VS%20Code%20%2B%20agy%20CLI-38BDF8?style=flat-square" alt="Antigravity VS Code + agy CLI" />
-  <img src="https://img.shields.io/badge/Platform-Linux-1E293B?style=flat-square&logo=linux&logoColor=white" alt="Linux" />
-  <img src="https://img.shields.io/badge/Plan-Google%20AI%20Pro-818CF8?style=flat-square" alt="Google AI Pro" />
+  <img src="https://img.shields.io/badge/Harnesses-Antigravity%20%7C%20Claude%20%7C%20Codex%20%7C%20OpenCode%20%7C%20Pi%20%7C%20Cursor%20%7C%20Copilot-38BDF8?style=flat-square" alt="Supported Harnesses" />
+  <img src="https://img.shields.io/badge/Platform-Linux%20%7C%20Windows%20%7C%20macOS-1E293B?style=flat-square" alt="Linux | Windows | macOS" />
+  <img src="https://img.shields.io/badge/Core-Python%203%20Stdlib-818CF8?style=flat-square" alt="Python 3 Stdlib" />
   <img src="https://img.shields.io/badge/API%20Keys-Zero%20Extra-34D399?style=flat-square" alt="Zero Extra API Keys" />
   <img src="https://img.shields.io/badge/License-MIT-A78BFA?style=flat-square" alt="MIT License" />
 </p>
 
 <p align="center">
-  A local-first, dotfiles-style multi-agent coding harness for <strong>Google Antigravity</strong> (unified across <strong>VS Code</strong> and <strong><code>agy</code> CLI</strong> on Linux). Built to cut token burn, isolate context, prevent over-engineering, and maximize your <strong>Google AI Pro</strong> quota with <strong>zero external API keys</strong>.
+  A local-first, cross-platform multi-agent AI coding harness for <strong>Google Antigravity</strong>, <strong>Claude Code</strong>, <strong>OpenAI Codex</strong>, <strong>OpenCode</strong>, <strong>Pi</strong>, <strong>Cursor</strong>, and <strong>GitHub Copilot</strong> on <strong>Linux, Windows, and macOS</strong>. Built to cut token burn, isolate context, prevent over-engineering, and enforce deterministic safety gates with <strong>zero extra API keys</strong>.
 </p>
 
 <p align="center">
   <a href="#why-zero-g-harness">Why</a> •
+  <a href="#supported-harnesses--parity-matrix">Harnesses</a> •
   <a href="#expected-performance--token-savings">Expected Savings</a> •
   <a href="#system-architecture">Architecture</a> •
   <a href="#complete-usage-guide">Usage Guide</a> •
@@ -27,7 +28,7 @@
 
 ## Why `zero-g-harness`?
 
-Out of the box, serious multi-file coding sessions in Antigravity hit predictable friction: verbose shell and test outputs trigger context compaction (~135k tokens), huge logs and repositories burn 5-hour/weekly quota limits, models hallucinate outdated framework APIs, and local customizations drift between VS Code and `agy` CLI.
+Out of the box, serious multi-file AI coding sessions hit predictable friction across every coding harness: verbose shell and test outputs trigger premature context compaction (~135k tokens), huge logs and repositories burn subscription quotas, models hallucinate outdated framework APIs, and engineering rules/hooks drift across tools and operating systems.
 
 <p align="center">
   <img src="./assets/workflow-comparison.svg" alt="Daily engineering loop and comparison of stock setup vs zero-g-harness" width="100%" />
@@ -35,14 +36,32 @@ Out of the box, serious multi-file coding sessions in Antigravity hit predictabl
 
 | Pillar | What It Solves |
 | :--- | :--- |
-| **Shell Compression (`RTK`)** | Transparent `PreToolUse` plugin hook filters noisy `git`, build, and test output before it enters the model context. |
+| **Shell Compression (`RTK`)** | Transparent `PreToolUse` hook/plugin filters noisy `git`, build, and test output before it enters the model context across every supported harness. |
 | **On-Demand Indexing (`Context Mode` + `Repomix`)** | Keeps large logs, PDFs (local SQLite FTS5), and large repos (Tree-sitter `--compress`) out of chat history. |
 | **Live Library Docs (`Context7` + `gemini-api-docs`)** | Zero-install remote MCP servers fetch version-accurate documentation instead of relying on stale model memory. |
 | **Anti-Overengineering (`GEMINI.md` + `Ponytail`)** | Cuts unnecessary boilerplate and wrappers while explicitly preserving security and trust-boundary validation. |
-| **Context Isolation & Multi-Pool Quota Routing** | Pairs `Orchestrator (Neon)` + `Gemini 4 Hydrogen` for fast development, `code-auditor` (`gemini-4-neon-high`) for read-only audits, and `ai-review` (`claude-opus-5-5-high`) on the separate Claude/GPT quota pool. |
-| **Deterministic Safety & Quality Gates** | `PreToolUse` hook (`ai-guard`) blocks secret leaks and gates destructive commands; `ai-check` enforces lint/typecheck/tests before `ai-review` spends Claude quota. |
+| **Cross-Harness Safety & Quality Gates** | Universal `PreToolUse` guardrail (`ai-guard` + native OpenCode/Pi TS plugins) blocks secret leaks on POSIX & Windows paths/shells; `ai-check` enforces lint/typecheck/tests before `ai-review` spends model quota. |
+| **Multi-Harness Context Isolation** | Translates scoped subagents (`code-auditor`, `test-runner`, `codebase-explorer`, `code-implementer`) to Antigravity, Claude Code, OpenCode, and Cursor, and routes `ai-review` across `agy`, `claude`, `codex`, `opencode`, `pi`, `cursor-agent`, or `copilot`. |
 | **Zero-Token Slash Skills** | Slash-command-only skills (`disable-model-invocation: true`) consume **0 tokens** in the system prompt until explicitly invoked. |
-| **Git-Synced Dotfiles + Health Check** | Symlinks keep VS Code, `agy` CLI, and Git automatically synchronized; `./install.sh --doctor` detects broken links, stray backups, unmapped subagent tools, or deprecated model IDs. |
+| **Cross-Platform Installer + Health Check** | Unified Python 3 stdlib engine (`install.py` + `install.sh` + `install.ps1`) with automatic Windows non-admin symlink → junction/hardlink/copy fallback and `--doctor` validation. |
+
+---
+
+## Supported Harnesses & Parity Matrix
+
+By default (`--agents auto`), the installer auto-detects every harness present on your machine. Pass `--agents all` or `--agents claude,codex,opencode,pi` to target specific tools explicitly.
+
+| Harness (`--agents` ID) | Global Rules | `PreToolUse` Safety (`ai-guard`) | `RTK` Hook / Plugin | MCP (`Context7`, `Repomix`, `Context Mode`) | Custom Subagents | `ai-review` Headless CLI |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Google Antigravity** (`antigravity`) | `~/.gemini/config/GEMINI.md` | `~/.gemini/config/hooks.json` | `plugins/rtk/hooks.json` | `~/.gemini/config/mcp_config.json` (+ `gemini-api-docs`) | `agents/*.md` (Gemini 4 Neon/Hydrogen) | `agy -p` |
+| **Claude Code** (`claude`) | `~/.claude/CLAUDE.md` (managed block) | `~/.claude/settings.json` (`PreToolUse`) | `rtk hook claude` | `~/.claude.json` + `context-mode` plugin | `~/.claude/agents/*.md` (`opus`/`sonnet`/`haiku`) | `claude -p` |
+| **OpenAI Codex** (`codex`) | `~/.codex/AGENTS.md` (managed block) | `~/.codex/hooks.json` (`PreToolUse`) | `~/.codex/hooks.json` + `RTK.md` | `~/.codex/config.toml` | Skills + `AGENTS.md` | `codex exec -s read-only` |
+| **OpenCode** (`opencode`) | `~/.config/opencode/AGENTS.md` | `plugins/ai-guard.ts` (v1 & v2) | `plugins/rtk.ts` | `opencode.json` + `context-mode` plugin | `agents/*.md` (`mode: subagent`) | `opencode run` |
+| **Pi Coding Agent** (`pi`) | `~/.pi/agent/AGENTS.md` | `extensions/ai-guard.ts` (`tool_call`) | `extensions/rtk.ts` | `context-mode` in-process package | Skills + `AGENTS.md` | `pi -p --tools read,grep,find,ls` |
+| **Cursor** (`cursor`) | `~/.cursor/rules/zero-g-global.mdc` | `~/.cursor/hooks.json` (`preToolUse`) | `rtk hook cursor` | `~/.cursor/mcp.json` | `~/.cursor/agents/*.md` (`readonly`) | `cursor-agent -p --mode ask` |
+| **GitHub Copilot** (`copilot`) | `~/.copilot/copilot-instructions.md` | `~/.copilot/hooks/zero-g-guard*.json` | `hooks/rtk-rewrite.json` | VS Code `User/mcp.json` + `context-mode` | Skills + instructions | `copilot -p -s` |
+
+*(On Windows, `~` resolves to `%USERPROFILE%`, and VS Code `User/mcp.json` resolves to `%APPDATA%\Code\User\mcp.json`.)*
 
 ---
 
@@ -53,7 +72,7 @@ Out of the box, serious multi-file coding sessions in Antigravity hit predictabl
 </p>
 
 > [!NOTE]
-> The figures above represent **expected gains** derived from each upstream tool's published benchmarks. Combined end-to-end savings for this full harness have **not yet been formally benchmarked in the field** and depend on repository size and workflow. Measure your own local savings anytime with `rtk gain` and `/ctx-stats`.
+> The figures above represent **expected gains** derived from each upstream tool's published benchmarks. Combined end-to-end savings for this full harness depend on repository size and workflow. Measure your own local savings anytime with `rtk gain` and `/ctx-stats`.
 
 | Layer / Component | Expected Impact | Basis |
 | :--- | :--- | :--- |
@@ -71,169 +90,193 @@ Out of the box, serious multi-file coding sessions in Antigravity hit predictabl
 </p>
 
 ### How the Pieces Fit Together
-- **Unified Global Config (`~/.gemini/config/`)**: All rules, agents, MCP servers, plugins, and skills live in one place shared identically by VS Code and `agy` CLI (no fragmented CLI-only skill directories).
+- **Single Cross-Platform Engine (`install.py` + `bin/ai-*`)**: Zero-dependency Python 3 stdlib scripts power installation, health checks, quality gates, and `PreToolUse` guardrails identically across Linux, Windows (PowerShell/CMD/Git Bash), and macOS.
+- **Non-Destructive Multi-Harness Sync**:
+  - Uses symlinks on Linux/macOS (and Windows with Developer Mode), automatically falling back to NTFS directory junctions, hardlinks, or copies on non-admin Windows machines.
+  - Injects delimited `<!-- zero-g-harness:start -->` blocks into shared instruction files (`CLAUDE.md`, `AGENTS.md`, `copilot-instructions.md`) and merges JSON/TOML hooks & MCP servers in-place so `RTK` `@RTK.md` imports and personal settings are never overwritten.
 - **3-Tier Role Separation**:
-  - **Tier 1 (`Orchestrator (Neon)`)**: Plans read-only with Gemini 4 Neon and executes quickly with Gemini 4 Hydrogen.
-  - **Tier 2 (`codebase-explorer`, `code-implementer`, `test-runner`)**: Scoped subagents for read-only reconnaissance, isolated edits, and RTK-filtered builds/tests.
-  - **Tier 3 (`code-auditor` + `ai-review`)**: Fresh-eyes read-only audit on `gemini-4-neon-high` and single-pass pre-push diff review on `claude-opus-5-5-high` (separate Claude/GPT quota pool).
-- **Pragmatic Compression**: **RTK** runs automatically on every shell command; **Context Mode** and **Repomix** are lazy-loaded MCP servers meant for large repos, PDFs, or bulky logs rather than small scripts.
+  - **Tier 1 (Lead Agent / Orchestrator)**: Plans against `AGENTS.md` and `docs/SPEC.md`, executing surgical edits directly on small tasks.
+  - **Tier 2 (`codebase-explorer`, `code-implementer`, `test-runner`)**: Scoped subagents for read-only reconnaissance, shell-disabled edits, and RTK-filtered builds/tests.
+  - **Tier 3 (`code-auditor` + `ai-review`)**: Fresh-eyes read-only static audit in chat plus single-pass pre-push diff review gated by `ai-check`.
 
-For full architectural trade-offs, skill dependency graphs, and quota fallback playbooks, read [GUIDE.md](./GUIDE.md) and [STRUCTURE.md](./STRUCTURE.md).
+For full architectural trade-offs, skill dependency graphs, and quota playbooks, read [GUIDE.md](./GUIDE.md) and [STRUCTURE.md](./STRUCTURE.md).
 
 ---
 
 ## Complete Usage Guide
 
 ### 1. Prerequisites
-- **OS**: Linux (tested on Pop!\_OS 24.04)
-- **Antigravity**: [Google Antigravity](https://antigravity.google) VS Code extension and/or `agy` CLI
-- **Runtime**: Node.js & `npm`/`npx` (for `context-mode`, `repomix`, and upstream skill installers)
+- **OS**: Linux, Windows 10/11 (PowerShell 5.1+ / PowerShell 7 / CMD / Git Bash), or macOS
+- **Python**: Python 3.9+ (`python3` on Linux/macOS; `py -3` or `python` on Windows — e.g. `winget install Python.Python.3.12`)
+- **Git & Node.js**: `git` and Node.js (`npm`/`npx`, for `context-mode`, `repomix`, and `npx skills`)
+- **At least one AI coding harness**: Antigravity, Claude Code, Codex CLI, OpenCode, Pi, Cursor, or GitHub Copilot
 
 ### 2. Install
 
+#### Linux / macOS / Git Bash
 ```bash
 git clone https://github.com/vincenzopioaltieri/zero-g-harness.git
 cd zero-g-harness
 
-# Option A — Full setup (all symlinks + RTK, Context Mode, Repomix, Context7, Gemini Skills, Ponytail, Matt Pocock)
+# Option A — Auto-detect installed harnesses (full setup: rules, hooks, MCP, RTK, Context Mode, Repomix, skills)
 ./install.sh
 
-# Option B — Lightweight profile (GEMINI.md, RTK, Ponytail, ai-*, code-auditor, test-runner, remote docs MCP only)
+# Option B — Target specific harnesses or all 7 harnesses
+./install.sh --agents claude,codex,opencode,pi
+./install.sh --agents all --with-optional
+
+# Option C — Lightweight profile (rules, RTK, Ponytail, ai-*, core subagents, remote Context7 MCP)
 ./install.sh --minimal
 
-# Add optional modules (C/C++/ARM Cortex-M3/RISC-V/gem5 rule + codebase/AI study tutor skill)
-./install.sh --with-optional
-
-# Symlinks & mcp_config.json only (if upstream tools are already installed)
+# Local configs, hooks, shims & MCP only (skip upstream network installs)
 ./install.sh --links-only --with-optional
 ```
 
+#### Windows (PowerShell)
+```powershell
+git clone https://github.com/vincenzopioaltieri/zero-g-harness.git
+cd zero-g-harness
+
+# Option A — Auto-detect installed harnesses (adds %USERPROFILE%\.local\bin + .cmd shims to User PATH)
+.\install.ps1
+
+# Option B — Target specific harnesses + optional C/C++/embedded/code-tutor modules
+.\install.ps1 --agents antigravity,claude,codex,opencode,pi,cursor --with-optional
+
+# Option C — Lightweight profile
+.\install.ps1 --minimal
+```
+
 > [!IMPORTANT]
-> Existing non-symlink files in `~/.gemini/config/` and `~/.local/bin/` are **automatically backed up** out-of-band under `~/.gemini/backups/<timestamp>/` (preventing Antigravity from scanning `.bak` files as duplicate skills/rules). `mcp_config.json` is copied rather than symlinked so MCP installers cannot break links during atomic rewrites.
+> - **No Admin rights or Windows Developer Mode required**: when `os.symlink` is restricted on Windows, the installer automatically falls back to NTFS directory junctions, file hardlinks, or synced copies, and wraps stdio MCP servers (`repomix`, `context-mode`) via `cmd /c` so `.cmd` binaries never fail with `ENOENT`.
+> - **Out-of-band backups**: replaced files are backed up under `~/.zero-g-harness/backups/<timestamp>/` so agents never scan stray `.bak` files as duplicate skills/rules.
 
 ### 3. Activate & Verify
 
-1. Reload Antigravity:
-   - **VS Code**: `Ctrl+Shift+P` → **`Developer: Reload Window`**
-   - **`agy` CLI**: `/skills reload`
-2. Select **`Orchestrator (Neon)`** in VS Code (or `/model` in `agy`).
-3. Run the built-in health check:
+1. Reload your IDE or CLI session (e.g. `Developer: Reload Window` in VS Code/Cursor, `/skills reload` in `agy`, or restart `claude`/`codex`/`opencode`/`pi`).
+2. Run the cross-platform health check:
 
 ```bash
-./install.sh --doctor
+./install.sh --doctor          # Linux / macOS / Git Bash
+.\install.ps1 --doctor         # Windows PowerShell
+./install.sh --agents all --doctor
 ```
-
-`--doctor` verifies all symlinks, validates `hooks.json` and `mcp_config.json` syntax, runs `ai-guard --self-test`, checks subagent `tools:` allowlists, scans for token-wasting stray backups, confirms `rtk` (`rtk gain` + sandbox visibility), and validates every model ID in `config/agents/*.md` and `bin/ai-review` live against `agy models`.
 
 ### 4. Daily Workflows
 
-#### A. Onboard a New Repository
+#### A. Onboard Any Repository (Universal `AGENTS.md`)
 ```bash
 cd /path/to/your-project
 ai-init
 ```
-Fill in your real Build/Test/Lint commands inside `AGENTS.md` (a local git-excluded `GEMINI.md -> AGENTS.md` symlink and `.agents/` folder are created automatically).
+`ai-init` creates `AGENTS.md`, scaffolds `.agents/{rules,skills,agents}`, and creates local git-excluded `GEMINI.md` and `CLAUDE.md` links pointing to `AGENTS.md` — so **all 7 harnesses** read the exact same project instructions without polluting `git status`.
 
 #### B. Spec-First TDD Development
 1. Align requirements & architecture before coding:
    > *"`/grill-with-docs` to resolve all edge cases, then generate `docs/SPEC.md` with `/to-spec` and break it into atomic tasks with `/to-tickets`."*
 2. Implement one ticket at a time:
-   > *"Implement Ticket 1 with `/tdd` following `ponytail.md`, and delegate test runs to `test-runner`."*
+   > *"Implement Ticket 1 with `/tdd` following `ponytail`, and delegate test runs to `test-runner`."*
 
 #### C. Explore Large Repositories or Heavy Logs
 > *"Map this repository with compressed Repomix (`pack_codebase`) and locate entry points with `codebase-explorer`. Index `build/output.log` with `ctx_index` and search root causes with `ctx_search`. Use `Context7` for up-to-date library docs."*
 
-#### D. Parallel Features & Adversarial Pre-Push Review
+#### D. Parallel Worktrees & Gated Multi-Harness Code Review
 ```bash
 # Isolate a feature or refactor in a parallel Git worktree
 ai-worktree refactor-auth
 
-# Run deterministic quality gates (Lint -> Typecheck -> Build -> Test from AGENTS.md)
+# Run deterministic quality gates (gitleaks + Lint -> Typecheck -> Build -> Test from AGENTS.md)
 ai-check
 
-# Before pushing: run quality gates + single-pass fresh-eyes review on the Claude/GPT quota pool
-ai-review                          # reviews git diff HEAD + untracked files
-ai-review main --spec docs/SPEC.md # reviews against main and docs/SPEC.md
+# Run quality gates + single-pass fresh-eyes review (auto-detects CLI or choose explicitly)
+ai-review                                         # auto-detects agy -> claude -> codex -> opencode -> pi -> cursor -> copilot
+ai-review main --harness claude                   # review against main using Claude Code
+ai-review main --harness codex --spec docs/SPEC.md
+ai-review --harness pi
 ```
 
-### 5. Maintenance, Local Overrides & Uninstall
+### 5. Maintenance & Uninstall
 
 ```bash
-./install.sh --doctor      # Health check (symlinks, RTK, MCP JSON, live agy models)
-./install.sh --update      # Update global MCP servers & git plugins
-./install.sh --uninstall   # Detach symlinks into standalone copies (safe before deleting repo)
-rtk gain                   # Measure real shell token savings (do NOT rely on rtk init --show)
+./install.sh --doctor      # Health check (or .\install.ps1 --doctor on Windows)
+./install.sh --update      # Update global npm MCP servers, plugins, and global skills
+./install.sh --uninstall   # Detach links into standalone copies and clean managed hooks/blocks
+rtk gain                   # Measure real shell token savings
 ```
-
-> [!TIP]
-> **Personal preferences without Git conflicts:** Create an untracked `~/.gemini/config/rules/local.md` (with `trigger: always_on` YAML frontmatter) for personal rules such as a non-English response language — your `config/GEMINI.md` symlink stays cleanly synced with `git pull`.
 
 ---
 
 ## CLI & Subagent Reference
 
 <details>
-<summary><strong>Repository Layout & Symlink Map</strong></summary>
+<summary><strong>Repository Layout</strong></summary>
 
 ```text
 zero-g-harness/
 ├── assets/                          # Vector graphics (banner, architecture, savings chart, workflow)
-├── bin/
-│   ├── ai-check                     # -> ~/.local/bin/ai-check (deterministic quality gates)
-│   ├── ai-guard                     # -> ~/.local/bin/ai-guard (PreToolUse secret & safety guardrail)
-│   ├── ai-init                      # -> ~/.local/bin/ai-init
-│   ├── ai-review                    # -> ~/.local/bin/ai-review (gated fresh-eyes review on Claude Opus 5.5 High)
-│   └── ai-worktree                  # -> ~/.local/bin/ai-worktree
+├── bin/                             # Cross-platform Python 3 stdlib CLI tools (.cmd shims on Windows)
+│   ├── ai-check                     # Deterministic quality gates (AGENTS.md or auto-detected toolchain)
+│   ├── ai-guard                     # Universal PreToolUse guardrail (POSIX + Windows PowerShell/CMD)
+│   ├── ai-init                      # Scaffolds AGENTS.md + git-excluded GEMINI.md & CLAUDE.md + .agents/
+│   ├── ai-review                    # Gated fresh-eyes diff review across agy/claude/codex/opencode/pi/cursor/copilot
+│   └── ai-worktree                  # Creates feat/<name> worktree in ../<repo>-<name> + runs ai-init
 ├── config/
-│   ├── GEMINI.md                    # -> ~/.gemini/config/GEMINI.md
-│   ├── hooks.json                   # -> ~/.gemini/config/hooks.json (registers ai-guard on PreToolUse)
-│   ├── mcp_config.json              # Copied to ~/.gemini/config/mcp_config.json
-│   ├── agents/                      # -> ~/.gemini/config/agents/*.md
-│   │   ├── codebase-explorer.md     # gemini-4-hydrogen-low  | shell: off  | read-only
-│   │   ├── code-implementer.md      # gemini-4-hydrogen-high | shell: off  | read/write
-│   │   ├── test-runner.md           # gemini-4-hydrogen-low  | shell: auto | RTK-filtered
-│   │   └── code-auditor.md          # gemini-4-neon-high     | shell: off  | read-only audit
+│   ├── GEMINI.md                    # Canonical global engineering & safety rules
+│   ├── hooks.json                   # Antigravity PreToolUse hook manifest
+│   ├── mcp_config.json              # Canonical MCP server definitions
+│   ├── agents/                      # Canonical 4 subagent definitions (transpiled per harness)
+│   │   ├── codebase-explorer.md
+│   │   ├── code-implementer.md
+│   │   ├── test-runner.md
+│   │   └── code-auditor.md
+│   ├── plugins/                     # In-process TypeScript guardrail bridges delegating to ai-guard
+│   │   ├── opencode-ai-guard.ts     # OpenCode v1 & v2 execute.before plugin
+│   │   └── pi-ai-guard.ts           # Pi / Oh My Pi tool_call extension
 │   ├── templates/
-│   │   └── AGENTS.md.template       # -> ~/.gemini/config/templates/AGENTS.md.template
+│   │   └── AGENTS.md.template
 │   └── optional/                    # Installed with --with-optional
 │       ├── rules/cpp-embedded-gem5.md
 │       └── skills/code-tutor/{SKILL.md,STUDY-INDEX.md}
-├── install.sh                       # Idempotent installer (--minimal, --links-only, --with-optional, --doctor, --update, --uninstall)
-├── GUIDE.md                         # Full operational guide, prompts & quota fallback playbook
-├── STRUCTURE.md                     # Technical filesystem audit & skill dependency graph
+├── install.py                       # Cross-platform, multi-harness installer & doctor engine
+├── install.sh                       # POSIX / Linux / macOS / Git Bash entrypoint
+├── install.ps1                      # Native Windows PowerShell entrypoint
+├── GUIDE.md                         # Full operational guide, prompts & troubleshooting playbook
+├── STRUCTURE.md                     # Technical filesystem map across OSes & harnesses
 └── LICENSE                          # MIT License
 ```
 
 </details>
 
 <details>
-<summary><strong><code>install.sh</code> Options & CLI Helpers</strong></summary>
+<summary><strong>Installer Options & CLI Helpers</strong></summary>
 
 | Command / Flag | Description |
 | :--- | :--- |
-| `./install.sh` | Full install: symlinks + `mcp_config.json` + upstream tools & skills |
-| `./install.sh --minimal` | Lightweight core: `GEMINI.md`, `RTK`, `Ponytail`, `ai-*`, `code-auditor`, `test-runner`, remote docs MCP (`context7` + `gemini-api-docs`) |
-| `./install.sh --with-optional` | Also links `cpp-embedded-gem5.md` rule and `code-tutor` skill |
-| `./install.sh --links-only` | Creates symlinks & copies `mcp_config.json` without reinstalling upstream packages |
-| `./install.sh --doctor` | Read-only health check across symlinks, JSON, RTK, binaries, and live `agy models` |
-| `./install.sh --update` | Updates global `npm` MCP servers (`context-mode`, `repomix`) and `gemini-skills` git repo |
-| `./install.sh --uninstall` | Replaces repo symlinks with standalone file copies before moving or deleting the repo |
-| `ai-init` | Initializes `AGENTS.md`, git-excluded `GEMINI.md` & `.agents/study/` (works in worktrees), and `.agents/{rules,skills,agents}` |
-| `ai-check` | Runs deterministic quality gates (`gitleaks` if installed + Lint/Typecheck/Build/Test from `AGENTS.md` or toolchain fallback) |
-| `ai-guard` | Deterministic `PreToolUse` hook blocking `.env`/key leaks (`deny`) and gating destructive commands (`force_ask`/`ask`) |
-| `ai-review [ref] [--spec f]` | Runs `ai-check`, then single-pass fresh-eyes review (including untracked files & spec) on `claude-opus-5-5-high` with live fallback |
+| `./install.sh` / `.\install.ps1` | Auto-detects installed harnesses and installs configs, hooks, shims, MCP, RTK, and skills |
+| `--agents <auto\|all\|list>` | Target `auto` (default), `all`, or comma-separated IDs (`antigravity,claude,codex,opencode,pi,cursor,copilot`) |
+| `--minimal` | Lightweight core: global rules, `RTK`, `Ponytail`, `ai-*`, `code-auditor` + `test-runner`, remote `context7` MCP |
+| `--with-optional` | Also installs `cpp-embedded-gem5` rule/skill and `code-tutor` skill across target harnesses |
+| `--links-only` | Applies local configs, hooks, subagents, `.cmd` shims, and MCP files without running upstream installers |
+| `--doctor` | Read-only cross-platform health check across CLI shims, JSON/TOML, `ai-guard --self-test`, `RTK`, and active harnesses |
+| `--update` | Updates global `npm` MCP servers (`context-mode`, `repomix`), `gemini-skills`, and global `npx skills` |
+| `--uninstall` | Detaches symlinks/junctions into standalone copies and removes managed rule blocks & `ai-guard` hooks |
+| `ai-init` | Initializes `AGENTS.md`, git-excluded `GEMINI.md` & `CLAUDE.md` aliases, and `.agents/{rules,skills,agents}` |
+| `ai-check` | Runs `gitleaks` (if installed) + Lint/Typecheck/Build/Test from `AGENTS.md` or auto-detected Cargo/Go/Node/Python/CMake |
+| `ai-guard` | Universal `PreToolUse` guardrail (`--agent auto\|antigravity\|claude\|codex\|cursor\|copilot-cli\|vscode\|json`, `--self-test`) |
+| `ai-review [ref] [--harness h]` | Runs `ai-check`, then single-pass review via `agy`, `claude`, `codex`, `opencode`, `pi`, `cursor-agent`, or `copilot` |
 | `ai-worktree <name>` | Creates branch `feat/<name>` in `../<repo>-<name>` and runs `ai-init` inside it |
 
 </details>
 
 <details>
-<summary><strong>Known Antigravity Gotchas Already Handled</strong></summary>
+<summary><strong>Platform & Harness Gotchas Already Handled</strong></summary>
 
-- **RTK inside Antigravity Terminal Sandbox (`exit 127`)**: Antigravity's sandbox hides `$HOME` (including `~/.local/bin/rtk`) while `PreToolUse` hooks run on the host. Copy the binary to a standard system path (`sudo install -m 755 "$(command -v rtk)" /usr/local/bin/rtk`) so sandboxed commands rewritten to `rtk ...` always resolve.
-- **RTK verification**: `rtk init --show` reports `[--] Hook: not found` because it only checks Claude Code / OpenCode / Cursor paths. Always verify RTK in Antigravity with **`rtk gain`** (or `./install.sh --doctor`).
-- **RTK install flag**: `install.sh` uses `rtk init -g --agent antigravity` (global plugin under `~/.gemini/config/plugins/rtk/`) and avoids `rtk init -g --gemini` (which targets Gemini CLI's `~/.gemini/settings.json`).
-- **VS Code integration**: Use the native Antigravity VS Code extension rather than `agy acp` (ACP does not apply plugin `PreToolUse` hooks).
-- **Copilot migration banner**: If VS Code prompts to migrate `context-mode` to `~/.copilot/mcp-config.json`, click **`Ignore`** to avoid duplicate MCP server processes.
+- **Windows non-admin symlinks & `.cmd` stdio MCP spawning**: Automatically falls back from symlinks to NTFS junctions/hardlinks/copies when Windows Developer Mode is off, generates `.cmd` shims in `%USERPROFILE%\.local\bin`, and wraps Windows stdio MCP commands (`cmd /c repomix --mcp`) to prevent `spawn ENOENT`.
+- **Windows PowerShell & CMD guardrails**: `ai-guard` normalizes Windows drive paths (`C:\...`, `%USERPROFILE%\...`, `$env:USERPROFILE`) and catches PowerShell/CMD readers (`Get-Content`, `gc`, `type`, `Select-String`, `Copy-Item`) and destructive commands (`Remove-Item -Recurse -Force`, `rmdir /s`, `winget install`).
+- **Coexistence with `rtk init -g`**: Shared instruction files (`CLAUDE.md`, `AGENTS.md`, `copilot-instructions.md`) use delimited `<!-- zero-g-harness:start -->` blocks rather than repo symlinks so `rtk`'s `@RTK.md` injections never dirty `git status`.
+- **RTK on Windows**: Installed via `winget install -e --id rtk-ai.rtk` (or `cargo install --git https://github.com/rtk-ai/rtk --branch master rtk` — never `cargo install rtk`, which is an unrelated crate).
+- **RTK inside Antigravity Linux Terminal Sandbox (`exit 127`)**: On Linux, copy `rtk` to `/usr/local/bin/rtk` (`sudo install -m 755 "$(command -v rtk)" /usr/local/bin/rtk`) because Antigravity's Linux sandbox hides `$HOME`.
+- **Duplicate VS Code MCP processes**: When Antigravity and Copilot coexist on the same machine, `install.py` avoids duplicating local stdio `repomix` inside VS Code's `User/mcp.json`.
 
 </details>
 
@@ -241,7 +284,7 @@ zero-g-harness/
 
 ## Credits & Licenses
 
-This repository contains only original configuration files, custom subagents, vector graphics, and shell wrappers, licensed under the **[MIT License](./LICENSE)** (`Copyright (c) 2026 vincenzopioaltieri`). Third-party tools and skills are installed directly from their official upstream repositories during setup:
+This repository contains only original configuration files, custom subagents, vector graphics, TypeScript hook bridges, and Python/shell wrappers, licensed under the **[MIT License](./LICENSE)** (`Copyright (c) 2026 vincenzopioaltieri`). Third-party tools and skills are installed directly from their official upstream repositories during setup:
 
 - [RTK (Rust Token Killer)](https://github.com/rtk-ai/rtk) — Apache-2.0 / BUSL-1.1
 - [Context Mode](https://github.com/mksglu/context-mode) — Elastic License 2.0 (ELv2)
@@ -251,4 +294,4 @@ This repository contains only original configuration files, custom subagents, ve
 - [Matt Pocock Skills](https://github.com/mattpocock/skills) — MIT License
 - [Ponytail](https://github.com/DietrichGebert/ponytail) — MIT License
 
-*Disclaimer: This is an independent community configuration and is not affiliated with or endorsed by Google, DeepMind, or Anthropic.*
+*Disclaimer: This is an independent community configuration and is not affiliated with or endorsed by Google, DeepMind, Anthropic, OpenAI, Anysphere, or GitHub.*

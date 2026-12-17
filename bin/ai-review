@@ -1,90 +1,357 @@
-#!/usr/bin/env bash
-# Fresh-eyes single-pass code review gated by deterministic quality checks.
-# Usage: ai-review [git-ref] [--spec <file>] [--model <model-id>] [--skip-checks]
-set -euo pipefail
+#!/usr/bin/env python3
+"""Cross-platform fresh-eyes code review gated by deterministic quality checks.
 
-SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")" && pwd)"
-TARGET="HEAD"
-SPEC_FILE=""
-MODEL="claude-opus-5-5-high"
-RUN_CHECKS=true
+Supports Antigravity (agy), Claude Code (claude), OpenAI Codex (codex),
+OpenCode (opencode), Pi (pi), Cursor CLI (cursor-agent / agent), and
+GitHub Copilot CLI (copilot) across Linux, macOS, and Windows.
+"""
+from __future__ import annotations
 
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --spec)
-      SPEC_FILE="${2:?Missing argument for --spec}"
-      shift 2
-      ;;
-    --model)
-      MODEL="${2:?Missing argument for --model}"
-      shift 2
-      ;;
-    --skip-checks)
-      RUN_CHECKS=false
-      shift
-      ;;
-    -h|--help)
-      echo "Usage: ai-review [git-ref] [--spec <file>] [--model <model-id>] [--skip-checks]"
-      exit 0
-      ;;
-    -*)
-      echo "[ERR] Unknown flag: $1" >&2
-      exit 1
-      ;;
-    *)
-      TARGET="$1"
-      shift
-      ;;
-  esac
-done
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
 
-if [ -z "$SPEC_FILE" ] && [ -f "docs/SPEC.md" ]; then
-  SPEC_FILE="docs/SPEC.md"
-fi
+HARNESS_ORDER = ("antigravity", "claude", "codex", "opencode", "pi", "cursor", "copilot")
+HARNESS_ALIASES = {
+    "agy": "antigravity",
+    "antigravity": "antigravity",
+    "claude": "claude",
+    "claude-code": "claude",
+    "codex": "codex",
+    "opencode": "opencode",
+    "pi": "pi",
+    "cursor": "cursor",
+    "cursor-agent": "cursor",
+    "copilot": "copilot",
+    "copilot-cli": "copilot",
+}
+AGY_READONLY_SETTINGS = json.dumps(
+    {"permissions": {"allow": ["read_file(*)", "view_file(*)", "grep_search(*)", "find_by_name(*)", "list_dir(*)"]}}
+)
+NPM_CMD_SCRIPT_RE = re.compile(r'"%(?:~dp0|dp0%)\\([^"\r\n]+\.(?:c|m)?js)"', re.IGNORECASE)
 
-UNTRACKED="$(git ls-files --others --exclude-standard)"
-if git diff --quiet "$TARGET" -- 2>/dev/null && [ -z "$UNTRACKED" ]; then
-  echo "[SKIP] No tracked or untracked changes relative to '$TARGET'."
-  exit 0
-fi
 
-# 1. Deterministic Quality Gates (blocks AI review on broken builds/tests to save quota)
-if [ "$RUN_CHECKS" = true ] && [ -x "$SCRIPT_DIR/ai-check" ]; then
-  echo "=== Running deterministic quality gates (ai-check) ==="
-  "$SCRIPT_DIR/ai-check"
-fi
+def sanitize_prompt_token(raw: str) -> str:
+    """Strip quotes and shell/cmd.exe metacharacters from untrusted repo paths."""
+    return re.sub(r"[^A-Za-z0-9._/\t -]", "_", raw)
 
-# 2. Verify model availability against live agy catalog when online
-if command -v agy >/dev/null 2>&1; then
-  if MODELS_OUT="$(agy models 2>/dev/null)" && [ -n "$MODELS_OUT" ]; then
-    if ! printf '%s\n' "$MODELS_OUT" | grep -qF "$MODEL"; then
-      for fb in claude-sonnet-5-5-high gemini-4-neon-high; do
-        if printf '%s\n' "$MODELS_OUT" | grep -qF "$fb"; then
-          echo "[WARN] Model '$MODEL' not available in 'agy models'; falling back to '$fb'."
-          MODEL="$fb"
-          break
-        fi
-      done
-    fi
-  fi
-fi
 
-SPEC_CTX="Read AGENTS.md for project conventions."
-if [ -n "$SPEC_FILE" ] && [ -f "$SPEC_FILE" ]; then
-  SPEC_CTX="Read AGENTS.md and the original specification/acceptance criteria in '$SPEC_FILE'."
-fi
+def unwrap_windows_cmd_shim(cli_bin: str) -> list[str]:
+    """Resolve npm .cmd/.bat wrappers to [node.exe, script.js] on Windows to bypass cmd.exe."""
+    if os.name != "nt" or not cli_bin.lower().endswith((".cmd", ".bat")):
+        return [cli_bin]
+    shim_path = Path(cli_bin)
+    node_bin = shutil.which("node")
+    if shim_path.is_file() and node_bin:
+        txt = shim_path.read_text(encoding="utf-8", errors="replace")
+        m = NPM_CMD_SCRIPT_RE.search(txt)
+        if m:
+            script = (shim_path.parent / m.group(1).replace("\\", "/")).resolve()
+            if script.is_file():
+                return [node_bin, str(script)]
+    return [cli_bin]
 
-UNTRACKED_CTX=""
-if [ -n "$UNTRACKED" ]; then
-  UNTRACKED_LIST="$(printf '%s\n' "$UNTRACKED" | head -n 30 | tr '\n' ' ')"
-  UNTRACKED_CTX="Also inspect these new untracked files (missed by git diff): ${UNTRACKED_LIST}."
-fi
 
-PROMPT="Perform an independent fresh-eyes review of 'git diff ${TARGET}' in a single pass without spawning subagents. ${SPEC_CTX} ${UNTRACKED_CTX} Deterministic quality gates have already run. Separate your review into (1) Functional & Spec Compliance and (2) Security, Memory/Concurrency & Architecture. Classify every finding strictly as [CRITICAL] (security vulnerability, data loss, crash/UB), [IMPORTANT] (functional bug, spec violation, major architectural flaw), [MINOR] (localized issue), or [SUGGESTION] (optional improvement — never blocks merge), citing exact file:line and a concrete fix. End with 'VERDICT: BLOCK' only if [CRITICAL] or [IMPORTANT] issues exist, otherwise 'VERDICT: PASS'."
+def resolve_harness_bin(harness: str) -> tuple[str, str] | None:
+    if harness == "antigravity":
+        b = shutil.which("agy")
+        return ("antigravity", b) if b else None
+    if harness == "claude":
+        b = shutil.which("claude")
+        return ("claude", b) if b else None
+    if harness == "codex":
+        b = shutil.which("codex")
+        return ("codex", b) if b else None
+    if harness == "opencode":
+        b = shutil.which("opencode")
+        return ("opencode", b) if b else None
+    if harness == "pi":
+        b = shutil.which("pi")
+        return ("pi", b) if b else None
+    if harness == "cursor":
+        b = shutil.which("cursor-agent") or shutil.which("agent")
+        return ("cursor", b) if b else None
+    if harness == "copilot":
+        b = shutil.which("copilot")
+        return ("copilot", b) if b else None
+    return None
 
-echo "=== Starting fresh-eyes review ($MODEL) against '$TARGET' ==="
-if ! agy -p "$PROMPT" --model "$MODEL"; then
-  rc=$?
-  echo "[ERR] ai-review exited with status $rc. If '$MODEL' quota is exhausted, retry with: ai-review $TARGET --model gemini-4-neon-high --skip-checks" >&2
-  exit "$rc"
-fi
+
+def detect_harness(requested: str) -> tuple[str, str]:
+    if requested != "auto":
+        canon = HARNESS_ALIASES.get(requested.lower())
+        if not canon:
+            print(f"[ERR] Unknown harness '{requested}'. Valid: auto, {', '.join(HARNESS_ORDER)}", file=sys.stderr)
+            sys.exit(1)
+        found = resolve_harness_bin(canon)
+        if not found:
+            print(f"[ERR] CLI for harness '{canon}' not found on PATH.", file=sys.stderr)
+            sys.exit(1)
+        return found
+
+    for h in HARNESS_ORDER:
+        found = resolve_harness_bin(h)
+        if found:
+            return found
+
+    print(
+        "[ERR] No supported AI coding CLI found on PATH (checked: agy, claude, codex, opencode, pi, cursor-agent, copilot).",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+
+def select_agy_model(agy_bin: str, model: str) -> str:
+    proc = subprocess.run([*unwrap_windows_cmd_shim(agy_bin), "models"], capture_output=True, text=True)
+    if proc.returncode == 0 and proc.stdout.strip():
+        out = proc.stdout
+        if model not in out:
+            for fb in ("claude-sonnet-5-5-high", "gemini-4-neon-high"):
+                if fb in out:
+                    print(f"[WARN] Model '{model}' not available in 'agy models'; falling back to '{fb}'.")
+                    return fb
+    return model
+
+
+def build_command(
+    harness: str, cli_bin: str, prompt: str, model: str | None
+) -> tuple[list[str], str, str | None, Path | None]:
+    """Return (argv, effective_model, optional_stdin_text, optional_temp_settings_path)."""
+    base = unwrap_windows_cmd_shim(cli_bin)
+    is_raw_win_cmd = os.name == "nt" and len(base) == 1 and base[0].lower().endswith((".cmd", ".bat"))
+
+    if harness == "antigravity":
+        eff_model = select_agy_model(cli_bin, model or "claude-opus-5-5-high")
+        if is_raw_win_cmd:
+            with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as tf:
+                tf.write(AGY_READONLY_SETTINGS)
+                tmp_settings = Path(tf.name)
+            return [
+                *base, "-p", prompt, "--model", eff_model,
+                "--mode", "plan", "--settings", str(tmp_settings), "--print-timeout", "300s",
+            ], eff_model, None, tmp_settings
+        return [
+            *base, "-p", prompt, "--model", eff_model,
+            "--mode", "plan", "--settings", AGY_READONLY_SETTINGS, "--print-timeout", "300s",
+        ], eff_model, None, None
+
+    if harness == "claude":
+        cmd = [
+            *base,
+            "-p",
+            "--allowedTools",
+            "Read,Grep,Glob,Bash(git diff:*),Bash(git status:*),Bash(git log:*),Bash(git show:*)",
+            "--disallowedTools",
+            "Edit,Write,MultiEdit,NotebookEdit",
+        ]
+        if model:
+            cmd.extend(["--model", model])
+        if is_raw_win_cmd:
+            return cmd, model or "default", prompt, None
+        cmd.insert(len(base) + 1, prompt)
+        return cmd, model or "default", None, None
+
+    if harness == "codex":
+        cmd = [*base]
+        if model:
+            cmd.extend(["-m", model])
+        if is_raw_win_cmd:
+            cmd.extend(["exec", "-s", "read-only", "-"])
+            return cmd, model or "default", prompt, None
+        cmd.extend(["exec", "-s", "read-only", prompt])
+        return cmd, model or "default", None, None
+
+    if harness == "opencode":
+        cmd = [*base, "run", "--agent", "plan"]
+        if model:
+            cmd.extend(["-m", model])
+        cmd.append(prompt)
+        return cmd, model or "default", None, None
+
+    if harness == "pi":
+        cmd = [*base, "-p", "--tools", "read,grep,find,ls"]
+        if model:
+            cmd.extend(["--model", model])
+        cmd.append(prompt)
+        return cmd, model or "default", None, None
+
+    if harness == "cursor":
+        cmd = [*base, "-p", "--trust", "--mode", "ask"]
+        if model:
+            cmd.extend(["--model", model])
+        if is_raw_win_cmd:
+            return cmd, model or "default", prompt, None
+        cmd.append(prompt)
+        return cmd, model or "default", None, None
+
+    # copilot
+    cmd = [*base, "-p", prompt, "-s", "--no-ask-user"]
+    if model:
+        cmd.extend(["--model", model])
+    return cmd, model or "default", None, None
+
+
+def find_sibling_script(script_dir: Path, name: str) -> Path | None:
+    for candidate in (script_dir / f"{name}.py", script_dir / name):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def main() -> int:
+    script_dir = Path(__file__).resolve().parent
+    target = "HEAD"
+    spec_file = ""
+    harness_req = os.environ.get("AI_REVIEW_HARNESS", "auto")
+    model: str | None = None
+    run_checks = True
+
+    args = sys.argv[1:]
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--spec":
+            if i + 1 >= len(args):
+                print("[ERR] Missing argument for --spec", file=sys.stderr)
+                return 1
+            spec_file = args[i + 1]
+            i += 2
+        elif arg in ("--harness", "-H"):
+            if i + 1 >= len(args):
+                print("[ERR] Missing argument for --harness", file=sys.stderr)
+                return 1
+            harness_req = args[i + 1]
+            i += 2
+        elif arg == "--model":
+            if i + 1 >= len(args):
+                print("[ERR] Missing argument for --model", file=sys.stderr)
+                return 1
+            model = args[i + 1]
+            i += 2
+        elif arg == "--skip-checks":
+            run_checks = False
+            i += 1
+        elif arg in ("-h", "--help"):
+            print(
+                "Usage: ai-review [git-ref] [--spec <file>] "
+                "[--harness <auto|antigravity|claude|codex|opencode|pi|cursor|copilot>] "
+                "[--model <model-id>] [--skip-checks]"
+            )
+            return 0
+        elif arg.startswith("-"):
+            print(f"[ERR] Unknown flag: {arg}", file=sys.stderr)
+            return 1
+        else:
+            target = arg
+            i += 1
+
+    top_proc = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+    )
+    if top_proc.returncode != 0 or not top_proc.stdout.strip():
+        print(f"[ERR] Not inside a Git repository: {top_proc.stderr.strip()}", file=sys.stderr)
+        return top_proc.returncode or 1
+
+    # Preserve caller-relative --spec path before changing working directory to repo root
+    if spec_file:
+        spec_path = Path(spec_file).resolve()
+        try:
+            spec_file = spec_path.relative_to(Path(top_proc.stdout.strip()).resolve()).as_posix()
+        except ValueError:
+            spec_file = str(spec_path)
+    os.chdir(top_proc.stdout.strip())
+
+    if not spec_file and Path("docs/SPEC.md").is_file():
+        spec_file = "docs/SPEC.md"
+
+    untracked_proc = subprocess.run(
+        ["git", "ls-files", "--others", "--exclude-standard"],
+        capture_output=True,
+        text=True,
+    )
+    if untracked_proc.returncode != 0:
+        print(f"[ERR] git ls-files failed: {untracked_proc.stderr.strip()}", file=sys.stderr)
+        return untracked_proc.returncode
+    untracked = [ln.strip() for ln in untracked_proc.stdout.splitlines() if ln.strip()]
+
+    diff_proc = subprocess.run(["git", "diff", "--quiet", target, "--"], capture_output=True, text=True)
+    if diff_proc.returncode not in (0, 1):
+        print(f"[ERR] Invalid git ref '{target}': {diff_proc.stderr.strip()}", file=sys.stderr)
+        return diff_proc.returncode
+    if diff_proc.returncode == 0 and not untracked:
+        print(f"[SKIP] No tracked or untracked changes relative to '{target}'.")
+        return 0
+
+    if run_checks:
+        check_script = find_sibling_script(script_dir, "ai-check")
+        if check_script is not None:
+            print("=== Running deterministic quality gates (ai-check) ===")
+            rc = subprocess.run([sys.executable, str(check_script)]).returncode
+            if rc != 0:
+                return rc
+
+    harness, cli_bin = detect_harness(harness_req)
+
+    safe_target = sanitize_prompt_token(target)
+    spec_ctx = "Read AGENTS.md for project conventions."
+    if spec_file and Path(spec_file).is_file():
+        spec_ctx = f"Read AGENTS.md and the original specification/acceptance criteria in '{sanitize_prompt_token(spec_file)}'."
+
+    changed_proc = subprocess.run(
+        ["git", "diff", "--name-status", target, "--"],
+        capture_output=True,
+        text=True,
+    )
+    changed_files = [sanitize_prompt_token(ln.strip()) for ln in changed_proc.stdout.splitlines() if ln.strip()]
+    changed_ctx = ""
+    if changed_files:
+        changed_sample = "; ".join(changed_files[:40])
+        changed_ctx = f"Tracked changes (git diff --name-status {safe_target}): {changed_sample}."
+
+    untracked_ctx = ""
+    if untracked:
+        sample = " ".join(sanitize_prompt_token(u) for u in untracked[:30])
+        untracked_ctx = f"New untracked files: {sample}."
+
+    prompt = (
+        f"Perform an independent fresh-eyes code review of the changes relative to '{safe_target}' in a single pass without spawning subagents. "
+        f"{spec_ctx} {changed_ctx} {untracked_ctx} "
+        "Inspect the modified and new files directly using read-only file/search tools (or git diff if shell is enabled). "
+        "Deterministic quality gates have already passed. "
+        "Separate your review into (1) Functional and Spec Compliance and (2) Security, Memory/Concurrency and Architecture. "
+        "Classify every finding strictly as [CRITICAL] (security vulnerability, data loss, crash/UB), "
+        "[IMPORTANT] (functional bug, spec violation, major architectural flaw), "
+        "[MINOR] (localized issue), or [SUGGESTION] (optional improvement — never blocks merge), "
+        "citing exact file:line and a concrete fix. "
+        "End with 'VERDICT: BLOCK' only if [CRITICAL] or [IMPORTANT] issues exist, otherwise 'VERDICT: PASS'."
+    )
+
+    cmd, eff_model, stdin_text, tmp_settings = build_command(harness, cli_bin, prompt, model)
+    print(f"=== Starting fresh-eyes review (harness={harness}, model={eff_model}) against '{target}' ===")
+    try:
+        if stdin_text is not None:
+            rc = subprocess.run(cmd, input=stdin_text, text=True).returncode
+        else:
+            rc = subprocess.run(cmd, stdin=subprocess.DEVNULL).returncode
+    finally:
+        if tmp_settings is not None:
+            tmp_settings.unlink(missing_ok=True)
+    if rc != 0:
+        print(
+            f"[ERR] ai-review exited with status {rc}. "
+            f"Retry with another harness/model, e.g.: ai-review {target} --harness <claude|codex|opencode|pi|agy> --skip-checks",
+            file=sys.stderr,
+        )
+        return rc
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

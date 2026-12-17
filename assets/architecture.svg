@@ -38,7 +38,7 @@
 
   <!-- Header -->
   <text x="36" y="42" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="800">System Architecture — Unified Dotfiles, 3-Tier Agents &amp; Compression Pipeline</text>
-  <text x="36" y="64" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13">Single Git source of truth synced to VS Code + agy CLI via symlinks • Context isolation across Gemini &amp; Claude/GPT quota pools</text>
+  <text x="36" y="64" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13">Single Git source of truth across Antigravity, Claude Code, Codex, OpenCode, Pi, Cursor &amp; Copilot (Linux • Windows • macOS)</text>
 
   <!-- COLUMN 1: Dotfiles & Symlink Layer (x=36..296, w=260) -->
   <rect x="36" y="88" width="260" height="396" rx="14" fill="#0F172A" fill-opacity="0.9" stroke="#334155" stroke-width="1.2"/>
@@ -60,16 +60,16 @@
     <text x="64" y="298" fill="#94A3B8" font-size="10.5">Copied safely (not symlinked)</text>
 
     <rect x="52" y="316" width="228" height="44" rx="8" fill="#1E293B" stroke="#334155"/>
-    <text x="64" y="335" fill="#F1F5F9" font-weight="600">bin/ai-{init,review,worktree}</text>
-    <text x="64" y="352" fill="#94A3B8" font-size="10.5">Linked into ~/.local/bin/</text>
+    <text x="64" y="335" fill="#F1F5F9" font-weight="600">bin/ai-{check,guard,init,review}</text>
+    <text x="64" y="352" fill="#94A3B8" font-size="10.5">~/.local/bin/ (+ .cmd shims on Win)</text>
 
     <rect x="52" y="370" width="228" height="46" rx="8" fill="#0B1120" stroke="#38BDF8" stroke-opacity="0.5"/>
-    <text x="64" y="389" fill="#38BDF8" font-weight="700">install.sh</text>
-    <text x="64" y="406" fill="#94A3B8" font-size="10.5">--minimal • --doctor • --update</text>
+    <text x="64" y="389" fill="#38BDF8" font-weight="700">install.{py,sh,ps1}</text>
+    <text x="64" y="406" fill="#94A3B8" font-size="10.5">--agents • --minimal • --doctor</text>
   </g>
 
-  <text x="54" y="446" fill="#64748B" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Symlinks into ~/.gemini/config/</text>
-  <text x="54" y="464" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">Unified: VS Code + agy CLI</text>
+  <text x="54" y="446" fill="#64748B" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Links, junctions &amp; managed blocks</text>
+  <text x="54" y="464" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">Unified across 7 AI harnesses</text>
 
   <!-- Arrow Col 1 -> Col 2 -->
   <line x1="296" y1="220" x2="334" y2="220" stroke="#38BDF8" stroke-width="2" marker-end="url(#arrowCyan)"/>
