@@ -1,119 +1,223 @@
-#!/usr/bin/env bash
-# Deterministic Quality Gates runner for zero-g-harness.
-# Executes configured commands from AGENTS.md (Lint -> Typecheck -> Build -> Test)
-# or auto-detects standard project toolchains. Preserves full logs on failure.
-set -uo pipefail
+#!/usr/bin/env python3
+"""Deterministic cross-platform Quality Gates runner for zero-g-harness.
 
-ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
-cd "$ROOT" || exit 1
+Executes configured commands from AGENTS.md (Lint -> Typecheck -> Build -> Test)
+or auto-detects standard project toolchains across Linux, macOS, and Windows.
+"""
+from __future__ import annotations
 
-REPO_SLUG="$(basename "$ROOT" | tr -cs 'A-Za-z0-9._-' '_')"
-LOG_FILE="/tmp/ai-check-${REPO_SLUG}.log"
-: > "$LOG_FILE"
+import ast
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
 
-STEPS_RUN=0
 
-run_gate() {
-  local label="$1" cmd="$2"
-  STEPS_RUN=$((STEPS_RUN + 1))
-  printf '=== [%s] %s ===\n' "$label" "$cmd" >> "$LOG_FILE"
-  if bash -c "$cmd" >> "$LOG_FILE" 2>&1; then
-    printf '[PASS] %-12s %s\n' "$label:" "$cmd"
+def get_repo_root() -> Path:
+    proc = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode == 0 and proc.stdout.strip():
+        return Path(proc.stdout.strip())
+    return Path.cwd()
+
+
+def extract_agents_cmd(agents_file: Path, key: str) -> str | None:
+    if not agents_file.is_file():
+        return None
+    pattern = re.compile(rf"^\s*-\s*{re.escape(key)}[^:]*:\s*`([^`]*)`", re.MULTILINE)
+    match = pattern.search(agents_file.read_text(encoding="utf-8", errors="replace"))
+    if not match:
+        return None
+    val = match.group(1).strip()
+    if not val or "<!--" in val or val.lower() in {"n/a", "none", "-"}:
+        return None
+    return val
+
+
+def resolve_posix_bash() -> str | None:
+    bash_bin = shutil.which("bash")
+    if not bash_bin:
+        return None
+    # Ignore the bare Windows System32 WSL launcher stub when no distro may exist
+    if os.name == "nt" and "system32" in bash_bin.lower():
+        return None
+    return bash_bin
+
+
+class GateRunner:
+    def __init__(self, log_file: Path) -> None:
+        self.log_file = log_file
+        self.steps_run = 0
+        self._bash = resolve_posix_bash() if os.name != "nt" else None
+
+    def _append_log(self, text: str) -> None:
+        with self.log_file.open("a", encoding="utf-8", errors="replace") as fh:
+            fh.write(text)
+
+    def _fail(self, label: str, desc: str, rc: int) -> None:
+        print(f"[FAIL] {label + ':':<12} {desc} (exit {rc})", file=sys.stderr)
+        print(f"--- Last 40 lines of failure output ({self.log_file}) ---", file=sys.stderr)
+        lines = self.log_file.read_text(encoding="utf-8", errors="replace").splitlines()
+        for line in lines[-40:]:
+            print(line, file=sys.stderr)
+        print(f"[LOG] Full diagnostic log: {self.log_file}", file=sys.stderr)
+        sys.exit(rc or 1)
+
+    def run_shell(self, label: str, cmd: str) -> None:
+        self.steps_run += 1
+        self._append_log(f"=== [{label}] {cmd} ===\n")
+        kwargs: dict = {
+            "shell": True,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.STDOUT,
+            "text": True,
+            "errors": "replace",
+        }
+        if self._bash:
+            kwargs["executable"] = self._bash
+        proc = subprocess.run(cmd, **kwargs)
+        self._append_log(proc.stdout or "")
+        if proc.returncode == 0:
+            print(f"[PASS] {label + ':':<12} {cmd}")
+        else:
+            self._fail(label, cmd, proc.returncode)
+
+    def run_argv(self, label: str, argv: list[str], display: str | None = None, fail_if_stdout: bool = False) -> None:
+        desc = display or " ".join(argv)
+        self.steps_run += 1
+        self._append_log(f"=== [{label}] {desc} ===\n")
+        proc = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        out = proc.stdout or ""
+        self._append_log(out)
+        if proc.returncode == 0 and (not fail_if_stdout or not out.strip()):
+            print(f"[PASS] {label + ':':<12} {desc}")
+        else:
+            self._fail(label, desc, proc.returncode or 1)
+
+
+def main() -> int:
+    root = get_repo_root()
+    os.chdir(root)
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "_", root.name).strip("_") or "repo"
+    with tempfile.NamedTemporaryFile(prefix=f"ai-check-{slug}-", suffix=".log", delete=False) as tf:
+        log_file = Path(tf.name)
+    runner = GateRunner(log_file)
+
+    # 0. Deterministic secret scan on staged changes when gitleaks is installed (works in worktrees too)
+    gitleaks_bin = shutil.which("gitleaks")
+    if Path(".git").exists() and gitleaks_bin:
+        runner.run_argv("Secrets", [gitleaks_bin, "protect", "--staged", "--no-banner", "--redact"], display="gitleaks protect --staged --no-banner --redact")
+
+    pre_toolchain_steps = runner.steps_run
+
+    # 1. Explicit commands from AGENTS.md
+    agents_md = Path("AGENTS.md")
+    configured = False
+    for label, key in (("Lint", "Lint"), ("Typecheck", "Typecheck"), ("Build", "Build"), ("Test", "Test")):
+        cmd = extract_agents_cmd(agents_md, key)
+        if cmd:
+            configured = True
+            runner.run_shell(label, cmd)
+
+    # 2. Cross-platform toolchain auto-detection fallback
+    if not configured:
+        cargo_bin = shutil.which("cargo")
+        if Path("Cargo.toml").is_file() and cargo_bin:
+            if subprocess.run([cargo_bin, "fmt", "--version"], capture_output=True).returncode == 0:
+                runner.run_argv("Format", [cargo_bin, "fmt", "--check"], display="cargo fmt --check")
+            if subprocess.run([cargo_bin, "clippy", "--version"], capture_output=True).returncode == 0:
+                runner.run_argv("Lint", [cargo_bin, "clippy", "--all-targets", "--", "-D", "warnings"], display="cargo clippy --all-targets -- -D warnings")
+            runner.run_argv("Test", [cargo_bin, "test"], display="cargo test")
+
+        go_bin = shutil.which("go")
+        if Path("go.mod").is_file() and go_bin:
+            gofmt_bin = shutil.which("gofmt")
+            if gofmt_bin:
+                runner.run_argv("Format", [gofmt_bin, "-l", "."], display="gofmt -l . (clean)", fail_if_stdout=True)
+            runner.run_argv("Lint", [go_bin, "vet", "./..."], display="go vet ./...")
+            runner.run_argv("Test", [go_bin, "test", "./..."], display="go test ./...")
+
+        if Path("package.json").is_file():
+            try:
+                scripts = json.loads(Path("package.json").read_text(encoding="utf-8")).get("scripts", {})
+            except (OSError, json.JSONDecodeError):
+                scripts = {}
+            pm = "npm"
+            if Path("pnpm-lock.yaml").is_file() and shutil.which("pnpm"):
+                pm = "pnpm"
+            elif Path("yarn.lock").is_file() and shutil.which("yarn"):
+                pm = "yarn"
+            pm_bin = shutil.which(pm)
+            if pm_bin and isinstance(scripts, dict):
+                for s in ("lint", "typecheck", "test"):
+                    if s in scripts:
+                        runner.run_argv(s, [pm_bin, "run", s], display=f"{pm} run {s}")
+
+        pyproject = Path("pyproject.toml")
+        pyproject_txt = pyproject.read_text(encoding="utf-8", errors="replace") if pyproject.is_file() else ""
+        if pyproject.is_file() or Path("pytest.ini").is_file() or Path("tests").is_dir():
+            ruff_bin = shutil.which("ruff")
+            if ruff_bin and pyproject.is_file():
+                runner.run_argv("Lint", [ruff_bin, "check", "."], display="ruff check .")
+            mypy_bin = shutil.which("mypy")
+            if mypy_bin and (Path("mypy.ini").is_file() or "[tool.mypy]" in pyproject_txt):
+                runner.run_argv("Typecheck", [mypy_bin, "."], display="mypy .")
+            pytest_bin = shutil.which("pytest")
+            if pytest_bin and (Path("pytest.ini").is_file() or Path("tests").is_dir() or "pytest" in pyproject_txt):
+                runner.run_argv("Test", [pytest_bin], display="pytest")
+
+        cmake_bin = shutil.which("cmake")
+        if Path("CMakeLists.txt").is_file() and Path("build").is_dir() and cmake_bin:
+            runner.run_argv("Build", [cmake_bin, "--build", "build"], display="cmake --build build")
+            ctest_bin = shutil.which("ctest")
+            if ctest_bin:
+                runner.run_argv("Test", [ctest_bin, "--test-dir", "build", "--output-on-failure"], display="ctest --test-dir build --output-on-failure")
+
+        # Harness / script syntax self-check fallback (runs even when gitleaks ran in step 0)
+        if runner.steps_run == pre_toolchain_steps and (
+            Path("install.py").is_file() or Path("install.sh").is_file() or Path("bin").is_dir()
+        ):
+            bash_bin = resolve_posix_bash()
+            candidates: list[Path] = []
+            for p in (Path("install.py"), Path("install.sh")):
+                if p.is_file():
+                    candidates.append(p)
+            if Path("bin").is_dir():
+                candidates.extend(sorted(p for p in Path("bin").iterdir() if p.is_file()))
+            for f in candidates:
+                with f.open("r", encoding="utf-8", errors="replace") as fh:
+                    first_line = fh.readline()
+                if f.suffix == ".py" or (first_line.startswith("#!") and "python" in first_line):
+                    runner.steps_run += 1
+                    try:
+                        ast.parse(f.read_bytes(), filename=str(f))
+                        print(f"[PASS] {'Syntax:':<12} python ast.parse {f}")
+                    except SyntaxError as exc:
+                        runner._append_log(f"SyntaxError in {f}: {exc}\n")
+                        runner._fail("Syntax", str(f), 1)
+                elif (
+                    f.suffix == ".sh"
+                    or (first_line.startswith("#!") and re.search(r"\b(ba|da|z|k|a)?sh\b", first_line))
+                ) and bash_bin:
+                    runner.run_argv("Syntax", [bash_bin, "-n", f.as_posix()], display=f"bash -n {f.as_posix()}")
+            if Path("bin/ai-guard").is_file():
+                runner.run_argv("SelfTest", [sys.executable, "bin/ai-guard", "--self-test"], display="python bin/ai-guard --self-test")
+
+    log_file.unlink(missing_ok=True)
+    if runner.steps_run == 0:
+        print("[WARN] No quality gates configured in AGENTS.md or auto-detected.")
+        return 0
+
+    print(f"[PASS] All quality gates passed ({runner.steps_run} checks).")
     return 0
-  else
-    local rc=$?
-    printf '[FAIL] %-12s %s (exit %d)\n' "$label:" "$cmd" "$rc" >&2
-    echo "--- Last 40 lines of failure output ($LOG_FILE) ---" >&2
-    tail -n 40 "$LOG_FILE" >&2
-    echo "[LOG] Full diagnostic log: $LOG_FILE" >&2
-    exit "$rc"
-  fi
-}
 
-extract_agents_cmd() {
-  local key="$1"
-  [ -f AGENTS.md ] || return 1
-  local val
-  val="$(sed -n "s/^[[:space:]]*-[[:space:]]*${key}[^:]*:[[:space:]]*\`\([^\`]*\)\`.*/\1/p" AGENTS.md | head -n 1)"
-  case "$val" in
-    ""|*"<!--"*|"N/A"|"n/a"|"none"|"None"|"-") return 1 ;;
-    *) printf '%s\n' "$val" ;;
-  esac
-}
 
-# 0. Deterministic secret scan on staged changes when gitleaks is installed
-if [ -d .git ] && command -v gitleaks >/dev/null 2>&1; then
-  run_gate "Secrets" "gitleaks protect --staged --no-banner --redact"
-fi
-
-# 1. Explicit commands from AGENTS.md (preferred source of truth)
-CONFIGURED=false
-for entry in "Lint:Lint" "Typecheck:Typecheck" "Build:Build" "Test:Test"; do
-  label="${entry%%:*}"
-  key="${entry#*:}"
-  if cmd="$(extract_agents_cmd "$key")"; then
-    CONFIGURED=true
-    run_gate "$label" "$cmd"
-  fi
-done
-
-# 2. Toolchain auto-detection fallback when AGENTS.md still has placeholders
-if [ "$CONFIGURED" = false ]; then
-  if [ -f Cargo.toml ] && command -v cargo >/dev/null 2>&1; then
-    cargo fmt --version >/dev/null 2>&1 && run_gate "Format" "cargo fmt --check"
-    cargo clippy --version >/dev/null 2>&1 && run_gate "Lint" "cargo clippy --all-targets -- -D warnings"
-    run_gate "Test" "cargo test"
-  fi
-
-  if [ -f go.mod ] && command -v go >/dev/null 2>&1; then
-    command -v gofmt >/dev/null 2>&1 && run_gate "Format" "test -z \"\$(gofmt -l .)\""
-    run_gate "Lint" "go vet ./..."
-    run_gate "Test" "go test ./..."
-  fi
-
-  if [ -f package.json ] && command -v python3 >/dev/null 2>&1; then
-    PM="npm"
-    [ -f pnpm-lock.yaml ] && command -v pnpm >/dev/null 2>&1 && PM="pnpm"
-    [ -f yarn.lock ] && command -v yarn >/dev/null 2>&1 && PM="yarn"
-    for script in lint typecheck test; do
-      if python3 -c "import json,sys; s=json.load(open('package.json')).get('scripts',{}); sys.exit(0 if '$script' in s else 1)" 2>/dev/null; then
-        run_gate "$script" "$PM run $script"
-      fi
-    done
-  fi
-
-  if { [ -f pyproject.toml ] || [ -f pytest.ini ] || [ -d tests ]; }; then
-    command -v ruff >/dev/null 2>&1 && [ -f pyproject.toml ] && run_gate "Lint" "ruff check ."
-    if command -v mypy >/dev/null 2>&1 && { [ -f mypy.ini ] || grep -q '\[tool\.mypy\]' pyproject.toml 2>/dev/null; }; then
-      run_gate "Typecheck" "mypy ."
-    fi
-    if command -v pytest >/dev/null 2>&1 && { [ -f pytest.ini ] || [ -d tests ] || grep -q 'pytest' pyproject.toml 2>/dev/null; }; then
-      run_gate "Test" "pytest"
-    fi
-  fi
-
-  if [ -f CMakeLists.txt ] && [ -d build ] && command -v cmake >/dev/null 2>&1; then
-    run_gate "Build" "cmake --build build"
-    command -v ctest >/dev/null 2>&1 && run_gate "Test" "ctest --test-dir build --output-on-failure"
-  fi
-
-  # Shell / harness self-check fallback
-  if [ "$STEPS_RUN" -eq 0 ] && { [ -f install.sh ] || [ -d bin ]; }; then
-    for sh_file in install.sh bin/*; do
-      [ -f "$sh_file" ] || continue
-      if head -n 1 "$sh_file" | grep -qE 'bash|sh'; then
-        run_gate "Syntax" "bash -n \"$sh_file\""
-      elif head -n 1 "$sh_file" | grep -q 'python3'; then
-        run_gate "Syntax" "python3 -c \"import ast,sys; ast.parse(open(sys.argv[1],'rb').read())\" \"$sh_file\""
-      fi
-    done
-    [ -f bin/ai-guard ] && run_gate "SelfTest" "python3 bin/ai-guard --self-test"
-  fi
-fi
-
-if [ "$STEPS_RUN" -eq 0 ]; then
-  echo "[WARN] No quality gates configured in AGENTS.md or auto-detected."
-  exit 0
-fi
-
-echo "[PASS] All quality gates passed ($STEPS_RUN checks)."
+if __name__ == "__main__":
+    sys.exit(main())

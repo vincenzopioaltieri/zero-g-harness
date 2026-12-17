@@ -1,16 +1,117 @@
-#!/usr/bin/env bash
-set -e
-if [ ! -f AGENTS.md ]; then
-  cp "$HOME/.gemini/config/templates/AGENTS.md.template" AGENTS.md
-  echo "[OK] Created AGENTS.md from template."
-fi
-ln -sf AGENTS.md GEMINI.md
-mkdir -p .agents/{rules,skills,agents}
-if EXCLUDE_FILE="$(git rev-parse --git-path info/exclude 2>/dev/null)" && [ -n "$EXCLUDE_FILE" ]; then
-  mkdir -p "$(dirname "$EXCLUDE_FILE")"
-  touch "$EXCLUDE_FILE"
-  for entry in "GEMINI.md" ".agents/study/"; do
-    grep -qxF "$entry" "$EXCLUDE_FILE" || echo "$entry" >> "$EXCLUDE_FILE"
-  done
-fi
-echo "[OK] Repository ready. Open VS Code or agy and run /setup-matt-pocock-skills."
+#!/usr/bin/env python3
+"""Cross-platform repository initializer for zero-g-harness.
+
+Creates AGENTS.md, links local GEMINI.md and CLAUDE.md (with Windows non-admin
+hardlink/copy fallback), scaffolds .agents/, and updates .git/info/exclude.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+DEFAULT_TEMPLATE = """# Project Agent Instructions
+
+## Stack & Architecture
+- Language / Runtime: <!-- e.g. C++20 / Python 3.12 / Rust -->
+- Key directories: <!-- e.g. src/, tests/, docs/ -->
+
+## Build, Test & Lint Commands
+<!-- Read automatically by `ai-check` and `ai-review`. Replace placeholders with real commands. -->
+- Lint / Format: `<!-- e.g. ruff check . / clang-format --dry-run -Werror -->`
+- Typecheck: `<!-- e.g. mypy . / tsc --noEmit -->`
+- Build: `<!-- e.g. cmake --build build -->`
+- Test: `<!-- e.g. pytest / ctest --test-dir build --output-on-failure -->`
+
+## Project Conventions
+- Keep changes minimal and scoped to the task.
+- Never commit secrets, `.env` files, or build artifacts.
+"""
+
+
+def find_template() -> Path | None:
+    override = os.environ.get("ZERO_G_HOME")
+    home = Path(override).expanduser().resolve() if override else Path.home()
+    script_repo_tpl = Path(__file__).resolve().parent.parent / "config" / "templates" / "AGENTS.md.template"
+    candidates = [
+        home / ".zero-g-harness" / "templates" / "AGENTS.md.template",
+        home / ".gemini" / "config" / "templates" / "AGENTS.md.template",
+        script_repo_tpl,
+    ]
+    for c in candidates:
+        if c.is_file():
+            return c
+    return None
+
+
+def link_local_alias(target_name: str, alias_name: str) -> None:
+    alias = Path(alias_name)
+    target = Path(target_name)
+    # Preserve standalone project files or directories that differ from AGENTS.md
+    if alias.exists() and not alias.is_symlink():
+        if alias.is_dir():
+            print(f"[SKIP] Preserved existing directory {alias_name}")
+            return
+        try:
+            if not os.path.samefile(alias, target) and alias.read_bytes() != target.read_bytes():
+                print(f"[SKIP] Preserved existing standalone {alias_name}")
+                return
+        except OSError as exc:
+            print(f"[SKIP] Could not inspect existing {alias_name} ({exc}); leaving untouched")
+            return
+        alias.unlink()
+    elif alias.is_symlink():
+        alias.unlink()
+
+    try:
+        alias.symlink_to(target_name)
+        return
+    except OSError:
+        pass
+    try:
+        os.link(target, alias)
+        return
+    except OSError:
+        shutil.copy2(target, alias)
+
+
+def main() -> int:
+    agents_md = Path("AGENTS.md")
+    if not agents_md.is_file():
+        tpl = find_template()
+        if tpl is not None:
+            shutil.copyfile(tpl, agents_md)
+        else:
+            agents_md.write_text(DEFAULT_TEMPLATE, encoding="utf-8")
+        print("[OK] Created AGENTS.md from template.")
+
+    for alias in ("GEMINI.md", "CLAUDE.md"):
+        link_local_alias("AGENTS.md", alias)
+
+    for sub in ("rules", "skills", "agents"):
+        (Path(".agents") / sub).mkdir(parents=True, exist_ok=True)
+
+    proc = subprocess.run(
+        ["git", "rev-parse", "--git-path", "info/exclude"],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode == 0 and proc.stdout.strip():
+        exclude_file = Path(proc.stdout.strip())
+        exclude_file.parent.mkdir(parents=True, exist_ok=True)
+        existing = exclude_file.read_text(encoding="utf-8").splitlines() if exclude_file.is_file() else []
+        updated = list(existing)
+        for entry in ("GEMINI.md", "CLAUDE.md", ".agents/study/"):
+            if entry not in updated:
+                updated.append(entry)
+        if updated != existing or not exclude_file.is_file():
+            exclude_file.write_text("\n".join(updated) + "\n", encoding="utf-8")
+
+    print("[OK] Repository ready (AGENTS.md + local GEMINI.md/CLAUDE.md aliases + .agents/).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

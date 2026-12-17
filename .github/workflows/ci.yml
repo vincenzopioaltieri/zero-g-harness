@@ -1,0 +1,108 @@
+name: Cross-Platform Harness CI
+
+on:
+  push:
+    branches: ["main", "feat/**"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Run quality gates & ai-guard security self-test
+        run: python bin/ai-check
+
+      - name: Smoke-test OpenCode and Pi TypeScript guardrail plugins
+        shell: bash
+        run: |
+          node --input-type=module - <<'JS'
+          import ocPlugin from "./config/plugins/opencode-ai-guard.ts"
+          import piExt from "./config/plugins/pi-ai-guard.ts"
+          process.env.AI_GUARD_PATH = "./bin/ai-guard"
+          const oc = await ocPlugin.server()
+          let blocked = false
+          try { await oc["tool.execute.before"]({ tool: "read" }, { args: { filePath: ".env" } }) }
+          catch (e) { blocked = String(e.message).includes("ai-guard") }
+          if (!blocked) throw new Error("OpenCode plugin failed to block .env")
+          let piFn = null
+          piExt({ on: (_ev, fn) => { piFn = fn } })
+          const res = await piFn({ toolName: "bash", input: { command: "cat .env" } }, { hasUI: false })
+          if (!res || !res.block) throw new Error("Pi extension failed to block cat .env")
+          JS
+
+      - name: Install + idempotency re-run across all 7 harnesses (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          ./install.sh --agents all --minimal --links-only --with-optional
+          ./install.sh --agents all --minimal --links-only --with-optional
+          ./install.sh --agents all --doctor
+
+      - name: Install + idempotency re-run across all 7 harnesses (Windows PowerShell)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          .\install.ps1 --agents all --minimal --links-only --with-optional
+          .\install.ps1 --agents all --minimal --links-only --with-optional
+          .\install.ps1 --agents all --doctor
+          & "$env:USERPROFILE\.local\bin\ai-guard.cmd" --self-test
+
+      - name: Test ai-init and ai-worktree in temporary Git repo
+        shell: python
+        run: |
+          import os, shutil, subprocess, tempfile
+          from pathlib import Path
+
+          home = Path(os.environ.get("USERPROFILE") or Path.home()) if os.name == "nt" else Path.home()
+          ext = ".cmd" if os.name == "nt" else ""
+          ai_init = str(home / ".local" / "bin" / f"ai-init{ext}")
+          ai_wt = str(home / ".local" / "bin" / f"ai-worktree{ext}")
+
+          tmp = Path(tempfile.mkdtemp())
+          repo = tmp / "sample"
+          repo.mkdir()
+          try:
+              subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+              subprocess.run(["git", "config", "user.email", "ci@example.com"], cwd=repo, check=True)
+              subprocess.run(["git", "config", "user.name", "CI"], cwd=repo, check=True)
+              subprocess.run([ai_init], cwd=repo, check=True)
+              assert (repo / "AGENTS.md").is_file()
+              assert (repo / "GEMINI.md").exists()
+              assert (repo / "CLAUDE.md").exists()
+              subprocess.run(["git", "add", "AGENTS.md"], cwd=repo, check=True)
+              subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True)
+              subprocess.run([ai_wt, "ci-branch"], cwd=repo, check=True)
+              assert (tmp / "sample-ci-branch" / "AGENTS.md").is_file()
+          finally:
+              shutil.rmtree(tmp, ignore_errors=True)
+
+      - name: Test clean uninstall
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: .\install.ps1 --uninstall
+
+      - name: Test clean uninstall (Linux)
+        if: runner.os == 'Linux'
+        run: ./install.sh --uninstall
