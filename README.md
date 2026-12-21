@@ -1,26 +1,27 @@
 <p align="center">
-  <img src="./assets/banner.svg" alt="zero-g-harness banner" width="100%" />
+  <img src="./assets/banner.svg" alt="zero-g-harness — cross-platform multi-agent AI coding harness" width="100%" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Harnesses-Antigravity%20%7C%20Claude%20%7C%20Codex%20%7C%20OpenCode%20%7C%20Pi%20%7C%20Cursor%20%7C%20Copilot-38BDF8?style=flat-square" alt="Supported Harnesses" />
-  <img src="https://img.shields.io/badge/Platform-Linux%20%7C%20Windows%20%7C%20macOS-1E293B?style=flat-square" alt="Linux | Windows | macOS" />
-  <img src="https://img.shields.io/badge/Core-Python%203%20Stdlib-818CF8?style=flat-square" alt="Python 3 Stdlib" />
-  <img src="https://img.shields.io/badge/API%20Keys-Zero%20Extra-34D399?style=flat-square" alt="Zero Extra API Keys" />
-  <img src="https://img.shields.io/badge/License-MIT-A78BFA?style=flat-square" alt="MIT License" />
+  <img src="https://img.shields.io/badge/Harnesses-Antigravity%20%C2%B7%20Claude%20%C2%B7%20Codex%20%C2%B7%20OpenCode%20%C2%B7%20Pi%20%C2%B7%20Cursor%20%C2%B7%20Copilot-D97706?style=flat-square&labelColor=0C0F14" alt="Supported Harnesses" />
+  <img src="https://img.shields.io/badge/OS-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-1E2633?style=flat-square&labelColor=0C0F14" alt="Linux | Windows | macOS" />
+  <img src="https://img.shields.io/badge/Engine-Python%203.9%2B%20Stdlib-1E2633?style=flat-square&labelColor=0C0F14" alt="Python 3.9+ Stdlib" />
+  <img src="https://img.shields.io/badge/API%20Keys-Zero%20Extra-1E2633?style=flat-square&labelColor=0C0F14" alt="Zero Extra API Keys" />
+  <img src="https://img.shields.io/badge/License-MIT-0284C7?style=flat-square&labelColor=0C0F14" alt="MIT License" />
 </p>
 
 <p align="center">
-  A local-first, cross-platform multi-agent AI coding harness for <strong>Google Antigravity</strong>, <strong>Claude Code</strong>, <strong>OpenAI Codex</strong>, <strong>OpenCode</strong>, <strong>Pi</strong>, <strong>Cursor</strong>, and <strong>GitHub Copilot</strong> on <strong>Linux, Windows, and macOS</strong>. Built to cut token burn, isolate context, prevent over-engineering, and enforce deterministic safety gates with <strong>zero extra API keys</strong>.
+  Local-first engineering harness for <strong>Google Antigravity</strong>, <strong>Claude Code</strong>, <strong>OpenAI Codex</strong>, <strong>OpenCode</strong>, <strong>Pi</strong>, <strong>Cursor</strong>, and <strong>GitHub Copilot</strong> on <strong>Linux, Windows, and macOS</strong>.<br/>
+  Cuts shell and repo token burn, enforces deterministic <code>PreToolUse</code> guardrails across shell and MCP tools, and pairs minimal code with distinctive UI craft.
 </p>
 
 <p align="center">
-  <a href="#why-zero-g-harness">Why</a> •
-  <a href="#supported-harnesses--parity-matrix">Harnesses</a> •
-  <a href="#expected-performance--token-savings">Expected Savings</a> •
-  <a href="#system-architecture">Architecture</a> •
-  <a href="#complete-usage-guide">Usage Guide</a> •
-  <a href="#cli--subagent-reference">CLI Reference</a> •
+  <a href="#why-zero-g-harness">Why</a> &nbsp;·&nbsp;
+  <a href="#supported-harnesses--parity-matrix">7-Harness Matrix</a> &nbsp;·&nbsp;
+  <a href="#expected-performance--token-savings">Benchmarks</a> &nbsp;·&nbsp;
+  <a href="#system-architecture">Architecture</a> &nbsp;·&nbsp;
+  <a href="#complete-usage-guide">Quickstart &amp; Profiles</a> &nbsp;·&nbsp;
+  <a href="#cli--subagent-reference">CLI Reference</a> &nbsp;·&nbsp;
   <a href="#credits--licenses">Credits</a>
 </p>
 
@@ -40,7 +41,8 @@ Out of the box, serious multi-file AI coding sessions hit predictable friction a
 | **On-Demand Indexing (`Context Mode` + `Repomix`)** | Keeps large logs, PDFs (local SQLite FTS5), and large repos (Tree-sitter `--compress`) out of chat history. |
 | **Live Library Docs (`Context7` + `gemini-api-docs`)** | Zero-install remote MCP servers fetch version-accurate documentation instead of relying on stale model memory. |
 | **Anti-Overengineering (`GEMINI.md` + `Ponytail`)** | Cuts unnecessary boilerplate and wrappers while explicitly preserving security and trust-boundary validation. |
-| **Cross-Harness Safety & Quality Gates** | Universal `PreToolUse` guardrail (`ai-guard` + native OpenCode/Pi TS plugins) blocks secret leaks on POSIX & Windows paths/shells; `ai-check` enforces lint/typecheck/tests before `ai-review` spends model quota. |
+| **Distinctive UI Craft (`--with-web`)** | Opt-in `Impeccable` art-direction skill + `DESIGN.md` project contract + hardened `@playwright/mcp --no-webmcp` live browser loop break generic "AI slop" layouts without bloating non-web projects. |
+| **Universal Shell & MCP Safety Gates** | `PreToolUse` guardrail (`ai-guard` + OpenCode/Pi TS bridges) blocks `.env`/key leaks and gates destructive calls across POSIX, Windows PowerShell/CMD, and MCP tools (`playwright`, `context-mode`, `repomix`); `ai-check` gates `ai-review`. |
 | **Multi-Harness Context Isolation** | Translates scoped subagents (`code-auditor`, `test-runner`, `codebase-explorer`, `code-implementer`) to Antigravity, Claude Code, OpenCode, and Cursor, and routes `ai-review` across `agy`, `claude`, `codex`, `opencode`, `pi`, `cursor-agent`, or `copilot`. |
 | **Zero-Token Slash Skills** | Slash-command-only skills (`disable-model-invocation: true`) consume **0 tokens** in the system prompt until explicitly invoked. |
 | **Cross-Platform Installer + Health Check** | Unified Python 3 stdlib engine (`install.py` + `install.sh` + `install.ps1`) with automatic Windows non-admin symlink → junction/hardlink/copy fallback and `--doctor` validation. |
@@ -111,7 +113,16 @@ For full architectural trade-offs, skill dependency graphs, and quota playbooks,
 - **Git & Node.js**: `git` and Node.js (`npm`/`npx`, for `context-mode`, `repomix`, and `npx skills`)
 - **At least one AI coding harness**: Antigravity, Claude Code, Codex CLI, OpenCode, Pi, Cursor, or GitHub Copilot
 
-### 2. Install
+### 2. Modular Profiles & Install
+
+Compose only the layers your workload needs (0 idle prompt overhead on unused profiles):
+
+| Profile Flag | Included Capabilities | Best For |
+| :--- | :--- | :--- |
+| *(default)* | `GEMINI.md` rules, `ai-*` CLI tools, `ai-guard` hooks, 4 subagents, `RTK`, `Context Mode`, `Repomix`, `Context7`, `Ponytail` + `Matt Pocock` skills | Full-stack, backend, systems & multi-file repos |
+| `--minimal` | Core rules, `ai-*` CLI tools, `ai-guard`, `code-auditor` + `test-runner`, `RTK`, `Ponytail`, remote `Context7` | Fast lightweight setup without local npm MCP servers |
+| `--with-optional` | Adds `cpp-embedded-gem5` rule/skill + `/code-tutor` codebase study & defense tutor | C/C++, bare-metal ARM/RISC-V, gem5 & large-repo onboarding |
+| `--with-web` (`--web`) | Adds `Impeccable` UI design skill + `@playwright/mcp --no-webmcp` + `ai-init --web` (`DESIGN.md`) | Frontend & full-stack web apps with domain-specific visual identity |
 
 #### Linux / macOS / Git Bash
 ```bash
