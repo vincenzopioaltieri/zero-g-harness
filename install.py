@@ -53,6 +53,8 @@ MD_START = "<!-- zero-g-harness:start -->"
 MD_END = "<!-- zero-g-harness:end -->"
 TOML_START = "# zero-g-harness:mcp:start"
 TOML_END = "# zero-g-harness:mcp:end"
+PLAYWRIGHT_MCP_ARGS = ["-y", "@playwright/mcp@latest", "--no-webmcp"]
+LEGACY_PLAYWRIGHT_MCP_ARGS = ["-y", "@playwright/mcp@latest"]
 IS_WIN = os.name == "nt"
 
 ALLOWED_AGY_TOOLS = {
@@ -476,6 +478,14 @@ def stdio_mcp_cmd(binary: str, args: list[str]) -> tuple[str, list[str]]:
     return binary, args
 
 
+def _upsert_playwright_stdio(servers: dict) -> None:
+    pw_cmd, pw_args = stdio_mcp_cmd("npx", PLAYWRIGHT_MCP_ARGS)
+    _, legacy_args = stdio_mcp_cmd("npx", LEGACY_PLAYWRIGHT_MCP_ARGS)
+    cur = servers.get("playwright")
+    if cur is None or cur == {"command": pw_cmd, "args": legacy_args}:
+        servers["playwright"] = {"command": pw_cmd, "args": pw_args}
+
+
 def parse_repo_agent(md_path: Path) -> tuple[str, str, str]:
     """Return (name, description, body) from a repo config/agents/*.md file."""
     txt = md_path.read_text(encoding="utf-8")
@@ -750,7 +760,7 @@ def configure_antigravity(
                 "enabled": True,
                 "PreToolUse": [
                     {
-                        "matcher": "run_command|view_file|read_file|grep_search|write_to_file|write_file|replace_file_content|edit_file|multi_replace_file_content",
+                        "matcher": "run_command|view_file|read_file|grep_search|write_to_file|write_file|replace_file_content|edit_file|multi_replace_file_content|read_url_content|call_mcp_tool|mcp_.*",
                         "hooks": [
                             {
                                 "type": "command",
@@ -799,8 +809,7 @@ def configure_antigravity(
             servers.setdefault("context-mode", {"command": cm_cmd, "args": cm_args})
             servers.setdefault("repomix", {"command": rx_cmd, "args": rx_args})
         if with_web:
-            pw_cmd, pw_args = stdio_mcp_cmd("npx", ["-y", "@playwright/mcp@latest"])
-            servers.setdefault("playwright", {"command": pw_cmd, "args": pw_args})
+            _upsert_playwright_stdio(servers)
     before = dst_mcp.read_text(encoding="utf-8", errors="replace") if (dst_mcp.is_file() and not dst_mcp.is_symlink()) else None
     write_json_file(dst_mcp, mcp_data, paths)
     after = dst_mcp.read_text(encoding="utf-8", errors="replace")
@@ -819,7 +828,7 @@ def configure_claude(
     upsert_managed_markdown(paths.claude_dir / "CLAUDE.md", rules_body, paths)
     upsert_nested_pretool_hook(
         paths.claude_dir / "settings.json",
-        "^(Bash|PowerShell|Read|Grep|Write|Edit|MultiEdit|NotebookEdit)$",
+        "^(Bash|PowerShell|Read|Grep|Write|Edit|MultiEdit|NotebookEdit|mcp__.*)$",
         guard_command_for(paths, "claude"),
         paths,
     )
@@ -838,8 +847,7 @@ def configure_claude(
                 rx_cmd, rx_args = stdio_mcp_cmd("repomix", ["--mcp"])
                 servers.setdefault("repomix", {"command": rx_cmd, "args": rx_args})
             if with_web:
-                pw_cmd, pw_args = stdio_mcp_cmd("npx", ["-y", "@playwright/mcp@latest"])
-                servers.setdefault("playwright", {"command": pw_cmd, "args": pw_args})
+                _upsert_playwright_stdio(servers)
             write_json_file(paths.claude_json, cjson, paths)
 
 
@@ -850,7 +858,7 @@ def configure_codex(
     upsert_managed_markdown(paths.codex_dir / "AGENTS.md", rules_body, paths)
     upsert_nested_pretool_hook(
         paths.codex_dir / "hooks.json",
-        "^(Bash|PowerShell|apply_patch)$",
+        "^(Bash|PowerShell|apply_patch|mcp__.*)$",
         guard_command_for(paths, "codex"),
         paths,
     )
@@ -873,7 +881,7 @@ def configure_codex(
         args_toml = ", ".join(json.dumps(a) for a in rx_args)
         lines.append(f"[mcp_servers.repomix]\ncommand = {json.dumps(rx_cmd)}\nargs = [{args_toml}]")
     if (with_web or "[mcp_servers.playwright]" in existing) and "[mcp_servers.playwright]" not in outside:
-        pw_cmd, pw_args = stdio_mcp_cmd("npx", ["-y", "@playwright/mcp@latest"])
+        pw_cmd, pw_args = stdio_mcp_cmd("npx", PLAYWRIGHT_MCP_ARGS)
         args_toml = ", ".join(json.dumps(a) for a in pw_args)
         lines.append(f"[mcp_servers.playwright]\ncommand = {json.dumps(pw_cmd)}\nargs = [{args_toml}]")
     lines.append(TOML_END)
@@ -929,10 +937,13 @@ def configure_opencode(
                 rx_cmd, rx_args = stdio_mcp_cmd("repomix", ["--mcp"])
                 target["repomix"] = {"type": "local", "command": [rx_cmd, *rx_args], "enabled": True}
                 changed = True
-            if with_web and "playwright" not in target:
-                pw_cmd, pw_args = stdio_mcp_cmd("npx", ["-y", "@playwright/mcp@latest"])
-                target["playwright"] = {"type": "local", "command": [pw_cmd, *pw_args], "enabled": True}
-                changed = True
+            if with_web:
+                pw_cmd, pw_args = stdio_mcp_cmd("npx", PLAYWRIGHT_MCP_ARGS)
+                _, legacy_args = stdio_mcp_cmd("npx", LEGACY_PLAYWRIGHT_MCP_ARGS)
+                cur_pw = target.get("playwright")
+                if cur_pw is None or cur_pw == {"type": "local", "command": [pw_cmd, *legacy_args], "enabled": True}:
+                    target["playwright"] = {"type": "local", "command": [pw_cmd, *pw_args], "enabled": True}
+                    changed = True
             if changed or not oc_file.is_file():
                 write_json_file(oc_file, data, paths)
 
@@ -971,7 +982,7 @@ def configure_cursor(
 
     upsert_nested_pretool_hook(
         paths.cursor_dir / "hooks.json",
-        "Shell|Bash|Read|Grep|Write|Edit|Delete",
+        "Shell|Bash|Read|Grep|Write|Edit|Delete|MCP:.*|mcp.*",
         guard_command_for(paths, "cursor"),
         paths,
         event_key="preToolUse",
@@ -1009,8 +1020,7 @@ def configure_cursor(
                 servers.setdefault("repomix", {"command": rx_cmd, "args": rx_args})
                 servers.setdefault("context-mode", {"command": cm_cmd, "args": cm_args})
             if with_web:
-                pw_cmd, pw_args = stdio_mcp_cmd("npx", ["-y", "@playwright/mcp@latest"])
-                servers.setdefault("playwright", {"command": pw_cmd, "args": pw_args})
+                _upsert_playwright_stdio(servers)
             write_json_file(paths.cursor_dir / "mcp.json", cmcp, paths)
 
 
@@ -1068,8 +1078,7 @@ def configure_copilot(
                 rx_cmd, rx_args = stdio_mcp_cmd("repomix", ["--mcp"])
                 servers.setdefault("repomix", {"command": rx_cmd, "args": rx_args})
             if with_web and not antigravity_active:
-                pw_cmd, pw_args = stdio_mcp_cmd("npx", ["-y", "@playwright/mcp@latest"])
-                servers.setdefault("playwright", {"command": pw_cmd, "args": pw_args})
+                _upsert_playwright_stdio(servers)
             write_json_file(vmcp_path, vmcp, paths)
 
 
@@ -1403,9 +1412,26 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
         ok(f"Valid JSON: {p}")
         return parsed
 
+    def check_mcp_npx(raw_text: str, label: str) -> None:
+        if "@playwright/mcp" in raw_text:
+            if shutil.which("npx"):
+                ok(f"npx on PATH (for {label} @playwright/mcp)")
+            else:
+                fail(f"@playwright/mcp referenced in {label} but npx not found on PATH")
+
     print(f"=== zero-g-harness doctor (OS={sys.platform}, harnesses={','.join(harnesses)}) ===")
 
-    # 1. Core CLI wrappers & ai-guard self-test
+    # 1. Core CLI wrappers, shared templates & ai-guard self-test
+    check_linked_or_present(
+        paths.shared_dir / "templates" / "AGENTS.md.template",
+        repo_dir / "config" / "templates" / "AGENTS.md.template",
+        required=True,
+    )
+    check_linked_or_present(
+        paths.shared_dir / "templates" / "DESIGN.md.template",
+        repo_dir / "config" / "templates" / "DESIGN.md.template",
+        required=False,
+    )
     for f in sorted((repo_dir / "bin").glob("ai-*")):
         target_bin = paths.bin_dir / (f"{f.name}.py" if IS_WIN else f.name)
         check_linked_or_present(target_bin, f, required=True)
@@ -1501,11 +1527,7 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
                 ok(f"{tool} on PATH")
             elif f'"{tool}"' in mcp_raw:
                 fail(f"{tool} referenced in mcp_config.json but not found on PATH")
-        if "@playwright/mcp" in mcp_raw:
-            if shutil.which("npx"):
-                ok("npx on PATH (for @playwright/mcp)")
-            else:
-                fail("@playwright/mcp referenced in mcp_config.json but npx not found on PATH")
+        check_mcp_npx(mcp_raw, "mcp_config.json")
 
         if (paths.agy_cfg / "plugins" / "rtk" / "hooks.json").is_file():
             ok(f"RTK Antigravity plugin hook present: {paths.agy_cfg / 'plugins' / 'rtk' / 'hooks.json'}")
@@ -1545,7 +1567,8 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
             ok("Claude PreToolUse ai-guard hook registered")
         else:
             fail(f"ai-guard hook missing in {paths.claude_dir / 'settings.json'}")
-        check_json(paths.claude_json, required=False)
+        c_mcp = check_json(paths.claude_json, required=False)
+        check_mcp_npx(json.dumps(c_mcp or {}), str(paths.claude_json))
 
     if "codex" in harnesses:
         print("--- Checking: codex ---")
@@ -1559,10 +1582,12 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
             ok("Codex PreToolUse ai-guard hook registered")
         else:
             fail(f"ai-guard hook missing in {paths.codex_dir / 'hooks.json'}")
-        if (paths.codex_dir / "config.toml").is_file():
-            ok(f"Codex config present: {paths.codex_dir / 'config.toml'}")
+        codex_cfg = paths.codex_dir / "config.toml"
+        if codex_cfg.is_file():
+            ok(f"Codex config present: {codex_cfg}")
+            check_mcp_npx(codex_cfg.read_text(encoding="utf-8", errors="replace"), str(codex_cfg))
         else:
-            fail(f"Missing {paths.codex_dir / 'config.toml'}")
+            fail(f"Missing {codex_cfg}")
 
     if "opencode" in harnesses:
         print("--- Checking: opencode ---")
@@ -1576,7 +1601,8 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
             repo_dir / "config" / "plugins" / "opencode-ai-guard.ts",
             required=True,
         )
-        check_json(paths.opencode_config_file(), required=True)
+        oc_mcp = check_json(paths.opencode_config_file(), required=True)
+        check_mcp_npx(json.dumps(oc_mcp or {}), str(paths.opencode_config_file()))
 
     if "pi" in harnesses:
         print("--- Checking: pi ---")
@@ -1602,7 +1628,8 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
             ok("Cursor preToolUse ai-guard hook registered")
         else:
             fail(f"ai-guard hook missing in {paths.cursor_dir / 'hooks.json'}")
-        check_json(paths.cursor_dir / "mcp.json", required=True)
+        cur_mcp = check_json(paths.cursor_dir / "mcp.json", required=True)
+        check_mcp_npx(json.dumps(cur_mcp or {}), str(paths.cursor_dir / "mcp.json"))
 
     if "copilot" in harnesses:
         print("--- Checking: copilot ---")
@@ -1613,7 +1640,8 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
             fail(f"Missing zero-g-harness block in {ci_md}")
         check_json(paths.copilot_dir / "hooks" / "zero-g-guard.json", required=True)
         check_json(paths.copilot_dir / "hooks" / "zero-g-guard-vscode.json", required=True)
-        check_json(paths.vscode_user_dir / "mcp.json", required=True)
+        vs_mcp = check_json(paths.vscode_user_dir / "mcp.json", required=True)
+        check_mcp_npx(json.dumps(vs_mcp or {}), str(paths.vscode_user_dir / "mcp.json"))
 
     print(f"=== Summary: {fails} failed, {warns} warnings ===")
     return 0 if fails == 0 else 1

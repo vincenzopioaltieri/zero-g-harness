@@ -14,8 +14,9 @@ def main() -> int:
         print("Usage: ai-worktree <feature-name> [--web]")
         return 0 if any(a in ("-h", "--help") for a in raw_args) else 1
 
-    web_mode = "--web" in raw_args
-    pos_args = [a for a in raw_args if a != "--web"]
+    web_flags = {"--web", "--with-web"}
+    web_mode = any(a in web_flags for a in raw_args)
+    pos_args = [a for a in raw_args if a not in web_flags]
     if len(pos_args) != 1 or not pos_args[0].strip() or pos_args[0].startswith("-"):
         print("Usage: ai-worktree <feature-name> [--web]", file=sys.stderr)
         return 1

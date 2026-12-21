@@ -303,6 +303,8 @@ def main() -> int:
     spec_ctx = "Read AGENTS.md for project conventions."
     if spec_file and Path(spec_file).is_file():
         spec_ctx = f"Read AGENTS.md and the original specification/acceptance criteria in '{sanitize_prompt_token(spec_file)}'."
+    if Path("DESIGN.md").is_file():
+        spec_ctx += " Also verify UI/frontend changes against 'DESIGN.md'."
 
     changed_proc = subprocess.run(
         ["git", "diff", "--name-status", target, "--"],

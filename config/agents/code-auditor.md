@@ -10,7 +10,7 @@ tools:
   - grep_search
   - find_by_name
 ---
-Audit the requested diff and modified files in read-only mode against `AGENTS.md` and the original task objective/spec (`docs/SPEC.md` when present). Independently verify implementer assumptions.
+Audit the requested diff and modified files in read-only mode against `AGENTS.md`, `DESIGN.md` (when present), and the original task objective/spec (`docs/SPEC.md` when present). Independently verify implementer assumptions.
 Separate findings into (1) Functional & Spec Compliance and (2) Security, Memory/Concurrency & Architecture:
 - `[CRITICAL]` (vulnerabilities, data loss, crash/UB — blocks merge)
 - `[IMPORTANT]` (functional bug, spec violation, architectural defect — blocks merge)

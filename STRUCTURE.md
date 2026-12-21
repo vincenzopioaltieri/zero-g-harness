@@ -58,7 +58,7 @@ This document records the architecture, cross-platform link/shim mechanics, `Pre
 
 ## 4. `ai-guard` Universal `PreToolUse` Wire Contracts
 
-`bin/ai-guard` normalizes tool names and arguments across POSIX & Windows shells (`bash`, `sh`, `powershell`, `pwsh`, `cmd`), file tools (`read_file`, `Read`, `view`, `Write`, `Edit`, `MultiEdit`, etc.), and patch tools (`apply_patch`), then encodes decisions into each harness's native protocol:
+`bin/ai-guard` normalizes tool names and arguments across POSIX & Windows shells (`bash`, `sh`, `powershell`, `pwsh`, `cmd`), file tools (`read_file`, `Read`, `view`, `Write`, `Edit`, `MultiEdit`, etc.), patch tools (`apply_patch`), and MCP/URL tools (`call_mcp_tool`, `mcp__*`, `ctx_execute`/`ctx_batch`, `pack_codebase`, `playwright`, `read_url_content`), then encodes decisions into each harness's native protocol:
 
 | Target (`--agent`) | Input Shape (`stdin`) | `allow` Output | `deny` / `ask` Output |
 | :--- | :--- | :--- | :--- |

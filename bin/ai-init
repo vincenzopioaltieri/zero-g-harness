@@ -121,6 +121,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--web",
+        "--with-web",
+        dest="web",
         action="store_true",
         help="Also scaffold DESIGN.md and link visual direction rules into AGENTS.md",
     )
@@ -131,19 +133,22 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     agents_md = Path("AGENTS.md")
-    if not agents_md.is_file():
+    if not agents_md.is_file() and not agents_md.is_symlink():
         tpl = find_template("AGENTS.md.template")
         if tpl is not None:
             shutil.copyfile(tpl, agents_md)
         else:
             agents_md.write_text(DEFAULT_TEMPLATE, encoding="utf-8")
         print("[OK] Created AGENTS.md from template.")
+    elif agents_md.is_symlink() and not agents_md.exists():
+        print("[WARN] AGENTS.md is a dangling symlink; leaving untouched.", file=sys.stderr)
+        return 1
 
     prev_agents_bytes = agents_md.read_bytes()
 
     if args.web:
         design_md = Path("DESIGN.md")
-        if not design_md.exists():
+        if not design_md.exists() and not design_md.is_symlink():
             dtpl = find_template("DESIGN.md.template")
             if dtpl is not None:
                 shutil.copyfile(dtpl, design_md)
