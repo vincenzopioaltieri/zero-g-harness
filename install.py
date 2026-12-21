@@ -53,6 +53,8 @@ MD_START = "<!-- zero-g-harness:start -->"
 MD_END = "<!-- zero-g-harness:end -->"
 TOML_START = "# zero-g-harness:mcp:start"
 TOML_END = "# zero-g-harness:mcp:end"
+PLAYWRIGHT_MCP_ARGS = ["-y", "@playwright/mcp@latest", "--no-webmcp"]
+LEGACY_PLAYWRIGHT_MCP_ARGS = ["-y", "@playwright/mcp@latest"]
 IS_WIN = os.name == "nt"
 
 ALLOWED_AGY_TOOLS = {
@@ -476,6 +478,14 @@ def stdio_mcp_cmd(binary: str, args: list[str]) -> tuple[str, list[str]]:
     return binary, args
 
 
+def _upsert_playwright_stdio(servers: dict) -> None:
+    pw_cmd, pw_args = stdio_mcp_cmd("npx", PLAYWRIGHT_MCP_ARGS)
+    _, legacy_args = stdio_mcp_cmd("npx", LEGACY_PLAYWRIGHT_MCP_ARGS)
+    cur = servers.get("playwright")
+    if cur is None or cur == {"command": pw_cmd, "args": legacy_args}:
+        servers["playwright"] = {"command": pw_cmd, "args": pw_args}
+
+
 def parse_repo_agent(md_path: Path) -> tuple[str, str, str]:
     """Return (name, description, body) from a repo config/agents/*.md file."""
     txt = md_path.read_text(encoding="utf-8")
@@ -566,11 +576,12 @@ def ensure_windows_user_path(bin_dir: Path) -> None:
 def install_cli_wrappers(repo_dir: Path, paths: HarnessPaths) -> None:
     paths.bin_dir.mkdir(parents=True, exist_ok=True)
     paths.shared_dir.mkdir(parents=True, exist_ok=True)
-    link_item(
-        repo_dir / "config" / "templates" / "AGENTS.md.template",
-        paths.shared_dir / "templates" / "AGENTS.md.template",
-        paths,
-    )
+    for tpl_name in ("AGENTS.md.template", "DESIGN.md.template"):
+        link_item(
+            repo_dir / "config" / "templates" / tpl_name,
+            paths.shared_dir / "templates" / tpl_name,
+            paths,
+        )
 
     for src in sorted((repo_dir / "bin").glob("ai-*")):
         if not src.is_file():
@@ -733,7 +744,9 @@ def install_optional_rule_as_skill(repo_dir: Path, skills_root: Path, paths: Har
 
 # --- Per-Harness Config Applicators ---
 
-def configure_antigravity(repo_dir: Path, paths: HarnessPaths, minimal: bool, with_optional: bool) -> None:
+def configure_antigravity(
+    repo_dir: Path, paths: HarnessPaths, minimal: bool, with_optional: bool, with_web: bool = False
+) -> None:
     cfg = paths.agy_cfg
     for sub in ("agents", "rules", "skills", "templates"):
         (cfg / sub).mkdir(parents=True, exist_ok=True)
@@ -747,7 +760,7 @@ def configure_antigravity(repo_dir: Path, paths: HarnessPaths, minimal: bool, wi
                 "enabled": True,
                 "PreToolUse": [
                     {
-                        "matcher": "run_command|view_file|read_file|grep_search|write_to_file|write_file|replace_file_content|edit_file|multi_replace_file_content",
+                        "matcher": "run_command|view_file|read_file|grep_search|write_to_file|write_file|replace_file_content|edit_file|multi_replace_file_content|read_url_content|call_mcp_tool|mcp_.*",
                         "hooks": [
                             {
                                 "type": "command",
@@ -763,7 +776,8 @@ def configure_antigravity(repo_dir: Path, paths: HarnessPaths, minimal: bool, wi
     else:
         link_item(repo_dir / "config" / "hooks.json", cfg / "hooks.json", paths)
 
-    link_item(repo_dir / "config" / "templates" / "AGENTS.md.template", cfg / "templates" / "AGENTS.md.template", paths)
+    for tpl_name in ("AGENTS.md.template", "DESIGN.md.template"):
+        link_item(repo_dir / "config" / "templates" / tpl_name, cfg / "templates" / tpl_name, paths)
 
     agent_files = (
         [repo_dir / "config" / "agents" / "code-auditor.md", repo_dir / "config" / "agents" / "test-runner.md"]
@@ -794,6 +808,8 @@ def configure_antigravity(repo_dir: Path, paths: HarnessPaths, minimal: bool, wi
             rx_cmd, rx_args = stdio_mcp_cmd("repomix", ["--mcp"])
             servers.setdefault("context-mode", {"command": cm_cmd, "args": cm_args})
             servers.setdefault("repomix", {"command": rx_cmd, "args": rx_args})
+        if with_web:
+            _upsert_playwright_stdio(servers)
     before = dst_mcp.read_text(encoding="utf-8", errors="replace") if (dst_mcp.is_file() and not dst_mcp.is_symlink()) else None
     write_json_file(dst_mcp, mcp_data, paths)
     after = dst_mcp.read_text(encoding="utf-8", errors="replace")
@@ -805,12 +821,14 @@ def configure_antigravity(repo_dir: Path, paths: HarnessPaths, minimal: bool, wi
         print(f"[SKIP] {dst_mcp} already up to date")
 
 
-def configure_claude(repo_dir: Path, paths: HarnessPaths, minimal: bool, with_optional: bool) -> None:
+def configure_claude(
+    repo_dir: Path, paths: HarnessPaths, minimal: bool, with_optional: bool, with_web: bool = False
+) -> None:
     rules_body = (repo_dir / "config" / "GEMINI.md").read_text(encoding="utf-8")
     upsert_managed_markdown(paths.claude_dir / "CLAUDE.md", rules_body, paths)
     upsert_nested_pretool_hook(
         paths.claude_dir / "settings.json",
-        "^(Bash|PowerShell|Read|Grep|Write|Edit|MultiEdit|NotebookEdit)$",
+        "^(Bash|PowerShell|Read|Grep|Write|Edit|MultiEdit|NotebookEdit|mcp__.*)$",
         guard_command_for(paths, "claude"),
         paths,
     )
@@ -828,15 +846,19 @@ def configure_claude(repo_dir: Path, paths: HarnessPaths, minimal: bool, with_op
             if not minimal:
                 rx_cmd, rx_args = stdio_mcp_cmd("repomix", ["--mcp"])
                 servers.setdefault("repomix", {"command": rx_cmd, "args": rx_args})
+            if with_web:
+                _upsert_playwright_stdio(servers)
             write_json_file(paths.claude_json, cjson, paths)
 
 
-def configure_codex(repo_dir: Path, paths: HarnessPaths, minimal: bool, with_optional: bool) -> None:
+def configure_codex(
+    repo_dir: Path, paths: HarnessPaths, minimal: bool, with_optional: bool, with_web: bool = False
+) -> None:
     rules_body = (repo_dir / "config" / "GEMINI.md").read_text(encoding="utf-8")
     upsert_managed_markdown(paths.codex_dir / "AGENTS.md", rules_body, paths)
     upsert_nested_pretool_hook(
         paths.codex_dir / "hooks.json",
-        "^(Bash|PowerShell|apply_patch)$",
+        "^(Bash|PowerShell|apply_patch|mcp__.*)$",
         guard_command_for(paths, "codex"),
         paths,
     )
@@ -858,6 +880,10 @@ def configure_codex(repo_dir: Path, paths: HarnessPaths, minimal: bool, with_opt
         rx_cmd, rx_args = stdio_mcp_cmd("repomix", ["--mcp"])
         args_toml = ", ".join(json.dumps(a) for a in rx_args)
         lines.append(f"[mcp_servers.repomix]\ncommand = {json.dumps(rx_cmd)}\nargs = [{args_toml}]")
+    if (with_web or "[mcp_servers.playwright]" in existing) and "[mcp_servers.playwright]" not in outside:
+        pw_cmd, pw_args = stdio_mcp_cmd("npx", PLAYWRIGHT_MCP_ARGS)
+        args_toml = ", ".join(json.dumps(a) for a in pw_args)
+        lines.append(f"[mcp_servers.playwright]\ncommand = {json.dumps(pw_cmd)}\nargs = [{args_toml}]")
     lines.append(TOML_END)
     block = "\n".join(lines) + "\n" if len(lines) > 2 else ""
 
@@ -878,7 +904,9 @@ def configure_codex(repo_dir: Path, paths: HarnessPaths, minimal: bool, with_opt
         print(f"[MCP] Updated {toml_path}")
 
 
-def configure_opencode(repo_dir: Path, paths: HarnessPaths, minimal: bool, with_optional: bool) -> None:
+def configure_opencode(
+    repo_dir: Path, paths: HarnessPaths, minimal: bool, with_optional: bool, with_web: bool = False
+) -> None:
     rules_body = (repo_dir / "config" / "GEMINI.md").read_text(encoding="utf-8")
     upsert_managed_markdown(paths.opencode_dir / "AGENTS.md", rules_body, paths)
     link_item(
@@ -909,11 +937,20 @@ def configure_opencode(repo_dir: Path, paths: HarnessPaths, minimal: bool, with_
                 rx_cmd, rx_args = stdio_mcp_cmd("repomix", ["--mcp"])
                 target["repomix"] = {"type": "local", "command": [rx_cmd, *rx_args], "enabled": True}
                 changed = True
+            if with_web:
+                pw_cmd, pw_args = stdio_mcp_cmd("npx", PLAYWRIGHT_MCP_ARGS)
+                _, legacy_args = stdio_mcp_cmd("npx", LEGACY_PLAYWRIGHT_MCP_ARGS)
+                cur_pw = target.get("playwright")
+                if cur_pw is None or cur_pw == {"type": "local", "command": [pw_cmd, *legacy_args], "enabled": True}:
+                    target["playwright"] = {"type": "local", "command": [pw_cmd, *pw_args], "enabled": True}
+                    changed = True
             if changed or not oc_file.is_file():
                 write_json_file(oc_file, data, paths)
 
 
-def configure_pi(repo_dir: Path, paths: HarnessPaths, _minimal: bool, with_optional: bool) -> None:
+def configure_pi(
+    repo_dir: Path, paths: HarnessPaths, _minimal: bool, with_optional: bool, _with_web: bool = False
+) -> None:
     rules_body = (repo_dir / "config" / "GEMINI.md").read_text(encoding="utf-8")
     upsert_managed_markdown(paths.pi_agent_dir / "AGENTS.md", rules_body, paths)
     link_item(
@@ -926,7 +963,9 @@ def configure_pi(repo_dir: Path, paths: HarnessPaths, _minimal: bool, with_optio
         link_item(repo_dir / "config" / "optional" / "skills" / "code-tutor", paths.pi_agent_dir / "skills" / "code-tutor", paths)
 
 
-def configure_cursor(repo_dir: Path, paths: HarnessPaths, minimal: bool, with_optional: bool) -> None:
+def configure_cursor(
+    repo_dir: Path, paths: HarnessPaths, minimal: bool, with_optional: bool, with_web: bool = False
+) -> None:
     rules_body = (repo_dir / "config" / "GEMINI.md").read_text(encoding="utf-8").strip()
     mdc = (
         "---\n"
@@ -943,7 +982,7 @@ def configure_cursor(repo_dir: Path, paths: HarnessPaths, minimal: bool, with_op
 
     upsert_nested_pretool_hook(
         paths.cursor_dir / "hooks.json",
-        "Shell|Bash|Read|Grep|Write|Edit|Delete",
+        "Shell|Bash|Read|Grep|Write|Edit|Delete|MCP:.*|mcp.*",
         guard_command_for(paths, "cursor"),
         paths,
         event_key="preToolUse",
@@ -980,11 +1019,18 @@ def configure_cursor(repo_dir: Path, paths: HarnessPaths, minimal: bool, with_op
                 cm_cmd, cm_args = stdio_mcp_cmd("context-mode", ["mcp"])
                 servers.setdefault("repomix", {"command": rx_cmd, "args": rx_args})
                 servers.setdefault("context-mode", {"command": cm_cmd, "args": cm_args})
+            if with_web:
+                _upsert_playwright_stdio(servers)
             write_json_file(paths.cursor_dir / "mcp.json", cmcp, paths)
 
 
 def configure_copilot(
-    repo_dir: Path, paths: HarnessPaths, minimal: bool, with_optional: bool, antigravity_active: bool = False
+    repo_dir: Path,
+    paths: HarnessPaths,
+    minimal: bool,
+    with_optional: bool,
+    with_web: bool = False,
+    antigravity_active: bool = False,
 ) -> None:
     rules_body = (repo_dir / "config" / "GEMINI.md").read_text(encoding="utf-8")
     upsert_managed_markdown(paths.copilot_dir / "copilot-instructions.md", rules_body, paths)
@@ -1027,14 +1073,23 @@ def configure_copilot(
         servers = vmcp.setdefault("servers", {})
         if isinstance(servers, dict):
             servers.setdefault("context7", {"type": "http", "url": "https://mcp.context7.com/mcp"})
-            # Avoid spawning duplicate stdio repomix processes inside VS Code when Antigravity already runs it
+            # Avoid spawning duplicate stdio MCP processes inside VS Code when Antigravity already runs them
             if not minimal and not antigravity_active:
                 rx_cmd, rx_args = stdio_mcp_cmd("repomix", ["--mcp"])
                 servers.setdefault("repomix", {"command": rx_cmd, "args": rx_args})
+            if with_web and not antigravity_active:
+                _upsert_playwright_stdio(servers)
             write_json_file(vmcp_path, vmcp, paths)
 
 
-def apply_all_configs(repo_dir: Path, harnesses: list[str], paths: HarnessPaths, minimal: bool, with_optional: bool) -> None:
+def apply_all_configs(
+    repo_dir: Path,
+    harnesses: list[str],
+    paths: HarnessPaths,
+    minimal: bool,
+    with_optional: bool,
+    with_web: bool = False,
+) -> None:
     agy_active = "antigravity" in harnesses
     dispatch = {
         "antigravity": configure_antigravity,
@@ -1043,11 +1098,11 @@ def apply_all_configs(repo_dir: Path, harnesses: list[str], paths: HarnessPaths,
         "opencode": configure_opencode,
         "pi": configure_pi,
         "cursor": configure_cursor,
-        "copilot": lambda r, p, m, o: configure_copilot(r, p, m, o, antigravity_active=agy_active),
+        "copilot": lambda r, p, m, o, w: configure_copilot(r, p, m, o, w, antigravity_active=agy_active),
     }
     for h in harnesses:
         print(f"--- Configuring harness: {h} ---")
-        dispatch[h](repo_dir, paths, minimal, with_optional)
+        dispatch[h](repo_dir, paths, minimal, with_optional, with_web)
 
 
 # --- Upstream Tooling ---
@@ -1111,7 +1166,21 @@ def install_rtk_upstream(harnesses: list[str], paths: HarnessPaths) -> None:
             subprocess.run([rtk_bin, *flags], stdin=subprocess.DEVNULL, check=False)
 
 
-def install_upstream_packages(harnesses: list[str], paths: HarnessPaths, minimal: bool) -> None:
+def _install_web_skills(npx_bin: str | None, agent_args: list[str]) -> None:
+    if not npx_bin:
+        print("[WARN] npx not found. Install Node.js to add Impeccable frontend skill.")
+        return
+    print("[INFO] Installing Impeccable frontend design skill (--with-web)...")
+    subprocess.run(
+        [npx_bin, "--yes", "skills", "add", "pbakaus/impeccable", "--skill", "impeccable", "-g", "-y", *agent_args],
+        stdin=subprocess.DEVNULL,
+        check=False,
+    )
+
+
+def install_upstream_packages(
+    harnesses: list[str], paths: HarnessPaths, minimal: bool, with_web: bool = False
+) -> None:
     print("=== Installing upstream tools & skills (from official sources) ===")
     install_rtk_upstream(harnesses, paths)
 
@@ -1128,6 +1197,8 @@ def install_upstream_packages(harnesses: list[str], paths: HarnessPaths, minimal
                 stdin=subprocess.DEVNULL,
                 check=False,
             )
+            if with_web:
+                _install_web_skills(npx_bin, agent_args)
         else:
             print("[WARN] npx not found. Install Node.js to add Ponytail skill.")
         return
@@ -1181,12 +1252,15 @@ def install_upstream_packages(harnesses: list[str], paths: HarnessPaths, minimal
             stdin=subprocess.DEVNULL,
             check=False,
         )
+        if with_web:
+            _install_web_skills(npx_bin, agent_args)
 
 
 # --- Uninstall & Update ---
 
 def run_uninstall(repo_dir: Path, paths: HarnessPaths) -> int:
-    unlink_to_copy(paths.shared_dir / "templates" / "AGENTS.md.template")
+    for tpl_name in ("AGENTS.md.template", "DESIGN.md.template"):
+        unlink_to_copy(paths.shared_dir / "templates" / tpl_name)
     unlink_to_copy(paths.agy_cfg / "GEMINI.md")
     agy_hooks = paths.agy_cfg / "hooks.json"
     if agy_hooks.is_symlink() or agy_hooks.is_file():
@@ -1204,7 +1278,8 @@ def run_uninstall(repo_dir: Path, paths: HarnessPaths) -> int:
                 print(f"[CLEAN] Removed {agy_hooks}")
         else:
             unlink_to_copy(agy_hooks)
-    unlink_to_copy(paths.agy_cfg / "templates" / "AGENTS.md.template")
+    for tpl_name in ("AGENTS.md.template", "DESIGN.md.template"):
+        unlink_to_copy(paths.agy_cfg / "templates" / tpl_name)
     unlink_to_copy(paths.agy_cfg / "rules" / "cpp-embedded-gem5.md")
     unlink_to_copy(paths.agy_cfg / "skills" / "code-tutor")
     for f in (repo_dir / "config" / "agents").glob("*.md"):
@@ -1337,9 +1412,26 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
         ok(f"Valid JSON: {p}")
         return parsed
 
+    def check_mcp_npx(raw_text: str, label: str) -> None:
+        if "@playwright/mcp" in raw_text:
+            if shutil.which("npx"):
+                ok(f"npx on PATH (for {label} @playwright/mcp)")
+            else:
+                fail(f"@playwright/mcp referenced in {label} but npx not found on PATH")
+
     print(f"=== zero-g-harness doctor (OS={sys.platform}, harnesses={','.join(harnesses)}) ===")
 
-    # 1. Core CLI wrappers & ai-guard self-test
+    # 1. Core CLI wrappers, shared templates & ai-guard self-test
+    check_linked_or_present(
+        paths.shared_dir / "templates" / "AGENTS.md.template",
+        repo_dir / "config" / "templates" / "AGENTS.md.template",
+        required=True,
+    )
+    check_linked_or_present(
+        paths.shared_dir / "templates" / "DESIGN.md.template",
+        repo_dir / "config" / "templates" / "DESIGN.md.template",
+        required=False,
+    )
     for f in sorted((repo_dir / "bin").glob("ai-*")):
         target_bin = paths.bin_dir / (f"{f.name}.py" if IS_WIN else f.name)
         check_linked_or_present(target_bin, f, required=True)
@@ -1408,6 +1500,7 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
             check_linked_or_present(paths.agy_cfg / "hooks.json", repo_dir / "config" / "hooks.json", required=True)
             check_json(paths.agy_cfg / "hooks.json", required=True)
         check_linked_or_present(paths.agy_cfg / "templates" / "AGENTS.md.template", repo_dir / "config" / "templates" / "AGENTS.md.template", required=True)
+        check_linked_or_present(paths.agy_cfg / "templates" / "DESIGN.md.template", repo_dir / "config" / "templates" / "DESIGN.md.template", required=False)
         check_linked_or_present(paths.agy_cfg / "agents" / "code-auditor.md", repo_dir / "config" / "agents" / "code-auditor.md", required=True)
         check_linked_or_present(paths.agy_cfg / "agents" / "test-runner.md", repo_dir / "config" / "agents" / "test-runner.md", required=True)
         check_linked_or_present(paths.agy_cfg / "agents" / "codebase-explorer.md", repo_dir / "config" / "agents" / "codebase-explorer.md", required=False)
@@ -1434,6 +1527,7 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
                 ok(f"{tool} on PATH")
             elif f'"{tool}"' in mcp_raw:
                 fail(f"{tool} referenced in mcp_config.json but not found on PATH")
+        check_mcp_npx(mcp_raw, "mcp_config.json")
 
         if (paths.agy_cfg / "plugins" / "rtk" / "hooks.json").is_file():
             ok(f"RTK Antigravity plugin hook present: {paths.agy_cfg / 'plugins' / 'rtk' / 'hooks.json'}")
@@ -1473,7 +1567,8 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
             ok("Claude PreToolUse ai-guard hook registered")
         else:
             fail(f"ai-guard hook missing in {paths.claude_dir / 'settings.json'}")
-        check_json(paths.claude_json, required=False)
+        c_mcp = check_json(paths.claude_json, required=False)
+        check_mcp_npx(json.dumps(c_mcp or {}), str(paths.claude_json))
 
     if "codex" in harnesses:
         print("--- Checking: codex ---")
@@ -1487,10 +1582,12 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
             ok("Codex PreToolUse ai-guard hook registered")
         else:
             fail(f"ai-guard hook missing in {paths.codex_dir / 'hooks.json'}")
-        if (paths.codex_dir / "config.toml").is_file():
-            ok(f"Codex config present: {paths.codex_dir / 'config.toml'}")
+        codex_cfg = paths.codex_dir / "config.toml"
+        if codex_cfg.is_file():
+            ok(f"Codex config present: {codex_cfg}")
+            check_mcp_npx(codex_cfg.read_text(encoding="utf-8", errors="replace"), str(codex_cfg))
         else:
-            fail(f"Missing {paths.codex_dir / 'config.toml'}")
+            fail(f"Missing {codex_cfg}")
 
     if "opencode" in harnesses:
         print("--- Checking: opencode ---")
@@ -1504,7 +1601,8 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
             repo_dir / "config" / "plugins" / "opencode-ai-guard.ts",
             required=True,
         )
-        check_json(paths.opencode_config_file(), required=True)
+        oc_mcp = check_json(paths.opencode_config_file(), required=True)
+        check_mcp_npx(json.dumps(oc_mcp or {}), str(paths.opencode_config_file()))
 
     if "pi" in harnesses:
         print("--- Checking: pi ---")
@@ -1530,7 +1628,8 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
             ok("Cursor preToolUse ai-guard hook registered")
         else:
             fail(f"ai-guard hook missing in {paths.cursor_dir / 'hooks.json'}")
-        check_json(paths.cursor_dir / "mcp.json", required=True)
+        cur_mcp = check_json(paths.cursor_dir / "mcp.json", required=True)
+        check_mcp_npx(json.dumps(cur_mcp or {}), str(paths.cursor_dir / "mcp.json"))
 
     if "copilot" in harnesses:
         print("--- Checking: copilot ---")
@@ -1541,7 +1640,8 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
             fail(f"Missing zero-g-harness block in {ci_md}")
         check_json(paths.copilot_dir / "hooks" / "zero-g-guard.json", required=True)
         check_json(paths.copilot_dir / "hooks" / "zero-g-guard-vscode.json", required=True)
-        check_json(paths.vscode_user_dir / "mcp.json", required=True)
+        vs_mcp = check_json(paths.vscode_user_dir / "mcp.json", required=True)
+        check_mcp_npx(json.dumps(vs_mcp or {}), str(paths.vscode_user_dir / "mcp.json"))
 
     print(f"=== Summary: {fails} failed, {warns} warnings ===")
     return 0 if fails == 0 else 1
@@ -1561,6 +1661,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--minimal", action="store_true", help="Lightweight profile (rules, RTK, Ponytail, ai-*, core agents, remote docs MCP)")
     p.add_argument("--links-only", action="store_true", help="Only apply local configs, hooks, subagents, MCP, and CLI wrappers (skip upstream installs)")
     p.add_argument("--with-optional", action="store_true", help="Also install optional modules (cpp-embedded-gem5 rule, code-tutor skill)")
+    p.add_argument(
+        "--with-web",
+        "--web",
+        dest="with_web",
+        action="store_true",
+        help="Also install web/frontend profile (Impeccable UI skill + Playwright MCP)",
+    )
     p.add_argument("--doctor", action="store_true", help="Run cross-platform health check across active harnesses")
     p.add_argument("--update", action="store_true", help="Update installed upstream MCP servers, plugins, and skills")
     p.add_argument("--uninstall", action="store_true", help="Detach repo links to standalone copies and clean managed hooks/blocks")
@@ -1585,15 +1692,29 @@ def main() -> int:
 
     print(f"=== Installing zero-g-harness (OS={sys.platform}, targets={','.join(harnesses)}) ===")
     install_cli_wrappers(repo_dir, paths)
-    apply_all_configs(repo_dir, harnesses, paths, minimal=args.minimal, with_optional=args.with_optional)
+    apply_all_configs(
+        repo_dir,
+        harnesses,
+        paths,
+        minimal=args.minimal,
+        with_optional=args.with_optional,
+        with_web=args.with_web,
+    )
 
     if args.links_only:
         print("[OK] Local configuration & links applied. Run with --doctor to verify.")
         return 0
 
-    install_upstream_packages(harnesses, paths, minimal=args.minimal)
+    install_upstream_packages(harnesses, paths, minimal=args.minimal, with_web=args.with_web)
     # Re-ensure hooks and managed rule blocks after rtk/context-mode init patches
-    apply_all_configs(repo_dir, harnesses, paths, minimal=args.minimal, with_optional=args.with_optional)
+    apply_all_configs(
+        repo_dir,
+        harnesses,
+        paths,
+        minimal=args.minimal,
+        with_optional=args.with_optional,
+        with_web=args.with_web,
+    )
 
     print("[OK] Setup complete. Run './install.sh --doctor' (or '.\\install.ps1 --doctor' on Windows) to verify.")
     return 0

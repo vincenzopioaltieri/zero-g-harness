@@ -108,8 +108,10 @@ def is_secret_path(raw: str) -> bool:
     cleaned = raw.strip().strip("'\"`")
     if not cleaned or cleaned in ("/dev/null", "NUL", "nul"):
         return False
-    if cleaned.startswith("file://"):
+    if cleaned.lower().startswith("file://"):
         cleaned = cleaned[7:]
+        if cleaned.lower().startswith("localhost/"):
+            cleaned = cleaned[9:]
     for prefix in (
         "%USERPROFILE%", "${USERPROFILE}", "$env:USERPROFILE",
         "$env:HOME", "${HOME}", "$HOME",
@@ -677,6 +679,101 @@ def _extract_tool_and_args(payload: dict) -> tuple[str, dict, str]:
     return name, args, "json"
 
 
+MCP_PATH_ARG_KEYS = FILE_ARG_KEYS + (
+    "file", "filename", "directory", "url", "Url", "uri", "Uri",
+    "paths", "files", "includePatterns", "outputPatterns",
+)
+MCP_SHELL_LANGS = {"", "shell", "sh", "bash", "zsh", "dash", "ksh", "powershell", "pwsh", "cmd"}
+DIRECT_MCP_OR_URL_TOOLS = {
+    "read_url_content", "webfetch", "web_fetch",
+    "ctx_execute", "ctx_batch", "ctx_index",
+    "pack_codebase", "read_repomix_output", "grep_repomix_output",
+}
+
+
+def _mcp_base_tool(name: str) -> str | None:
+    if name.startswith("mcp__"):
+        parts = name.split("__", 2)
+        return parts[2] if len(parts) == 3 else parts[-1]
+    if name.startswith("mcp:"):
+        return name[4:].split(":")[-1]
+    if name.startswith("mcp_"):
+        return name[4:]
+    if name in DIRECT_MCP_OR_URL_TOOLS or name.startswith("browser_"):
+        return name
+    return None
+
+
+def _evaluate_mcp_or_url_tool(name: str, args: dict) -> dict | None:
+    if name == "call_mcp_tool":
+        inner = str(args.get("ToolName") or args.get("tool_name") or "").lower()
+        raw_inner_args = args.get("Arguments") if "Arguments" in args else args.get("arguments")
+        if isinstance(raw_inner_args, str):
+            try:
+                parsed = json.loads(raw_inner_args)
+                inner_args = parsed if isinstance(parsed, dict) else {}
+            except json.JSONDecodeError:
+                inner_args = {}
+        elif isinstance(raw_inner_args, dict):
+            inner_args = raw_inner_args
+        else:
+            inner_args = {}
+        base = inner or "call_mcp_tool"
+        args = inner_args
+    else:
+        base = _mcp_base_tool(name)
+        if base is None:
+            return None
+
+    # 1. Inspect path, file-list, glob-pattern, and file:// URL arguments
+    for key in MCP_PATH_ARG_KEYS:
+        val = args.get(key)
+        if isinstance(val, str):
+            parts = [p.strip() for p in val.split(",")] if key == "includePatterns" else [val]
+            for part in parts:
+                if part and is_secret_path(part):
+                    return {"decision": "deny", "reason": f"Blocked MCP/URL access to sensitive file: {part}"}
+        elif isinstance(val, list):
+            for item in val:
+                cand = item.get("pattern") if isinstance(item, dict) else item
+                if isinstance(cand, str) and is_secret_path(cand):
+                    return {"decision": "deny", "reason": f"Blocked MCP access to sensitive file: {cand}"}
+
+    # 2. Inspect command/code execution MCP tools (context-mode ctx_execute/ctx_batch, Playwright code runner)
+    if base.endswith("ctx_batch") and isinstance(args.get("commands"), list):
+        best = (0, "allow", "")
+        for cmd in args["commands"]:
+            if isinstance(cmd, str) and cmd.strip():
+                dec, reason = evaluate_command(cmd)
+                rank = {"deny": 3, "force_ask": 2, "ask": 1, "allow": 0}.get(dec, 0)
+                if rank == 3:
+                    return {"decision": dec, "reason": reason}
+                best = rank_decision(best, (rank, dec, reason))
+        return {"decision": best[1], "reason": best[2]} if best[2] else {"decision": best[1]}
+
+    if base.endswith("ctx_execute") and isinstance(args.get("code"), str):
+        lang = str(args.get("language") or "shell").strip().lower()
+        code = args["code"]
+        if lang in MCP_SHELL_LANGS:
+            if code.strip():
+                dec, reason = evaluate_command(code)
+                return {"decision": dec, "reason": reason} if reason else {"decision": dec}
+        else:
+            for lit in QUOTED_LITERAL_RE.findall(code):
+                if is_secret_path(lit):
+                    return {"decision": "deny", "reason": f"Blocked MCP inline {lang} access to sensitive file: {lit}"}
+
+    if ("browser_run_code" in base or "browser_evaluate" in base):
+        for k in ("code", "function"):
+            snippet = args.get(k)
+            if isinstance(snippet, str):
+                for lit in QUOTED_LITERAL_RE.findall(snippet):
+                    if is_secret_path(lit):
+                        return {"decision": "deny", "reason": f"Blocked Playwright code access to sensitive file: {lit}"}
+
+    return {"decision": "allow"}
+
+
 def evaluate_payload(payload: dict) -> dict:
     name, args, _ = _extract_tool_and_args(payload)
 
@@ -718,6 +815,10 @@ def evaluate_payload(payload: dict) -> dict:
         if cmd.strip():
             decision, reason = evaluate_command(cmd)
             return {"decision": decision, "reason": reason} if reason else {"decision": decision}
+
+    mcp_verdict = _evaluate_mcp_or_url_tool(name, args)
+    if mcp_verdict is not None:
+        return mcp_verdict
 
     return {"decision": "allow"}
 
@@ -859,6 +960,31 @@ def run_self_test() -> int:
         ({"tool": "patch", "input": {"patchText": "*** Begin Patch\n*** Update File: .env\n@@\n+X=1\n*** End Patch"}}, "deny"),
         ({"toolName": "bash", "toolArgs": json.dumps({"command": "cat ~/.npmrc"})}, "deny"),
         ({"toolName": "view", "toolArgs": json.dumps({"path": ".env.example"})}, "allow"),
+        # MCP & URL guardrail checks (Playwright MCP, Context Mode, Repomix, URL fetch)
+        ({"toolCall": {"name": "read_url_content", "args": {"Url": "FILE:///repo/.env"}}}, "deny"),
+        ({"toolCall": {"name": "read_url_content", "args": {"Url": "file://localhost/repo/.env.local"}}}, "deny"),
+        ({"toolCall": {"name": "read_url_content", "args": {"Url": "https://example.com/.env"}}}, "allow"),
+        ({"toolCall": {"name": "call_mcp_tool", "args": {"ServerName": "playwright", "ToolName": "browser_file_upload", "Arguments": {"paths": ["/app/.env"]}}}}, "deny"),
+        ({"toolCall": {"name": "call_mcp_tool", "args": {"ServerName": "playwright", "ToolName": "browser_file_upload", "Arguments": {"paths": ["/tmp/logo.png"]}}}}, "allow"),
+        ({"toolCall": {"name": "call_mcp_tool", "args": {"ServerName": "playwright", "ToolName": "browser_drop", "Arguments": {"paths": ["~/.ssh/id_ed25519"]}}}}, "deny"),
+        ({"toolCall": {"name": "call_mcp_tool", "args": {"ServerName": "playwright", "ToolName": "browser_navigate", "Arguments": {"url": "file:///app/.env"}}}}, "deny"),
+        ({"toolCall": {"name": "call_mcp_tool", "args": {"ServerName": "playwright", "ToolName": "browser_navigate", "Arguments": {"url": "http://localhost:5173"}}}}, "allow"),
+        ({"toolCall": {"name": "call_mcp_tool", "args": {"ServerName": "playwright", "ToolName": "browser_take_screenshot", "Arguments": {"filename": ".env"}}}}, "deny"),
+        ({"toolCall": {"name": "call_mcp_tool", "args": {"ServerName": "playwright", "ToolName": "browser_run_code_unsafe", "Arguments": {"code": "await page.setInputFiles('input', '.env')"}}}}, "deny"),
+        ({"hook_event_name": "PreToolUse", "tool_name": "mcp__playwright__browser_file_upload", "tool_input": {"paths": [".env.production"]}}, "deny"),
+        ({"hook_event_name": "preToolUse", "tool_name": "MCP:browser_navigate", "tool_input": {"url": "file:///C:/app/.env"}}, "deny"),
+        ({"toolCall": {"name": "call_mcp_tool", "args": {"ServerName": "context-mode", "ToolName": "ctx_execute", "Arguments": {"language": "shell", "code": "cat .env"}}}}, "deny"),
+        ({"toolCall": {"name": "call_mcp_tool", "args": {"ServerName": "context-mode", "ToolName": "ctx_execute", "Arguments": {"language": "shell", "code": "rm -rf dist"}}}}, "force_ask"),
+        ({"toolCall": {"name": "call_mcp_tool", "args": {"ServerName": "context-mode", "ToolName": "ctx_execute", "Arguments": {"language": "python", "code": "print(open('.env').read())"}}}}, "deny"),
+        ({"toolCall": {"name": "call_mcp_tool", "args": {"ServerName": "context-mode", "ToolName": "ctx_execute", "Arguments": {"language": "python", "code": "print('ok')", "file": ".env"}}}}, "deny"),
+        ({"toolCall": {"name": "call_mcp_tool", "args": {"ServerName": "context-mode", "ToolName": "ctx_execute", "Arguments": {"language": "shell", "code": "pytest -q"}}}}, "allow"),
+        ({"hook_event_name": "PreToolUse", "tool_name": "mcp__context-mode__ctx_batch", "tool_input": {"commands": ["git status", "cat ~/.aws/credentials"], "queries": ["q"]}}, "deny"),
+        ({"hook_event_name": "PreToolUse", "tool_name": "mcp__context-mode__ctx_batch", "tool_input": {"commands": ["rm -rf build"], "queries": ["q"]}}, "force_ask"),
+        ({"hook_event_name": "PreToolUse", "tool_name": "mcp__context-mode__ctx_index", "tool_input": {"path": ".env"}}, "deny"),
+        ({"hook_event_name": "PreToolUse", "tool_name": "mcp__repomix__pack_codebase", "tool_input": {"directory": "~/.ssh"}}, "deny"),
+        ({"hook_event_name": "PreToolUse", "tool_name": "mcp__repomix__pack_codebase", "tool_input": {"directory": "/repo", "includePatterns": "src/**,.env"}}, "deny"),
+        ({"hook_event_name": "PreToolUse", "tool_name": "mcp__repomix__pack_codebase", "tool_input": {"directory": "/repo", "outputPatterns": [{"pattern": "*.pem"}]}}, "deny"),
+        ({"hook_event_name": "PreToolUse", "tool_name": "mcp__repomix__pack_codebase", "tool_input": {"directory": "/repo"}}, "allow"),
     ]
     for payload, expected in cases:
         got = evaluate_payload(payload)["decision"]
