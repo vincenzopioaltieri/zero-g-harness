@@ -1,0 +1,28 @@
+# Design Contract & Visual Direction
+
+## 1. Product Context & Personality
+- **Domain & Role**: <!-- e.g. High-density telemetry console / Editorial reader / Operational B2B tool / Consumer utility -->
+- **Primary Audience**: <!-- e.g. Systems engineers scanning live metrics / Students / Daily operators -->
+- **Aesthetic Direction**: <!-- Pick ONE intentional tone, e.g. Utilitarian Swiss grid / Warm editorial / Crisp industrial dark / Brutalist mono -->
+
+## 2. Typography & Hierarchy
+- **Display / Headings**: <!-- e.g. Space Grotesk / Fraunces / Instrument Serif — weight & tracking -->
+- **Body / UI**: <!-- e.g. Plus Jakarta Sans / IBM Plex Sans — base size & line-height -->
+- **Data / Code**: <!-- e.g. JetBrains Mono / Berkeley Mono (tabular-nums for metrics/tables) -->
+
+## 3. Color Tokens & Surfaces
+- **Background / Canvas**: <!-- e.g. #0B0D10 or warm paper #FAF8F5 -->
+- **Surface / Elevated**: <!-- Prefer crisp 1px borders or subtle tonal steps over heavy drop shadows -->
+- **Text (Primary / Muted)**: <!-- Ensure WCAG AA contrast (>= 4.5:1 body, >= 3:1 large text/UI) -->
+- **Primary Accent**: <!-- Single deliberate accent tied to domain meaning, not generic indigo/purple -->
+- **Semantic States**: <!-- Success / Warning / Danger / Info -->
+
+## 4. Layout, Density & States
+- **Spatial Rhythm & Grid**: <!-- e.g. Compact 4px/8px dense workspace vs generous asymmetric editorial layout -->
+- **Required UI States**: Implement `loading`, `empty`, `error`, `focus-visible`, and mobile/desktop breakpoints for every interactive view.
+- **Verification**: Inspect rendered pages in a live browser (Playwright MCP) across desktop and mobile viewports before considering UI work done.
+
+## 5. Explicit Anti-Patterns (Do Not Ship)
+- No default purple-to-blue gradients, glowing neon blobs, or cookie-cutter centered hero + 3 identical `rounded-xl` cards.
+- Do not wrap every list item in a card when typography, whitespace, or a 1px divider communicates hierarchy cleaner.
+- Apply `ponytail` minimalism to **code and abstractions** (no unnecessary wrappers or dependencies), never by stripping visual craft, hierarchy, or interaction states.

@@ -80,6 +80,7 @@ The system uses **context isolation** so the main conversation is never flooded 
 
 ~/.zero-g-harness/
 ├── templates/AGENTS.md.template          # Canonical project template used by ai-init on all harnesses
+├── templates/DESIGN.md.template          # Visual design contract scaffolded by ai-init --web
 └── backups/<timestamp>/                  # Out-of-band backups (never scanned as skills/rules)
 
 Per-Harness Global Roots (installed for detected or --agents selected harnesses):
@@ -93,6 +94,7 @@ Per-Harness Global Roots (installed for detected or --agents selected harnesses)
 
 <your-project>/                           # Per-repo structure created by ai-init
 ├── AGENTS.md                             # Tracked project rules, architecture, Build/Test/Lint commands
+├── DESIGN.md                             # Optional tracked UI design contract (created with ai-init --web)
 ├── GEMINI.md -> AGENTS.md                # Local link/copy (ignored via .git/info/exclude)
 ├── CLAUDE.md -> AGENTS.md                # Local link/copy (ignored via .git/info/exclude)
 └── .agents/{rules,skills,agents}         # Optional repo-specific rules/skills/subagents
@@ -127,9 +129,9 @@ Skills use the YAML frontmatter field `disable-model-invocation` (`dmi`):
 
 | Command | What it does | When to use |
 | :--- | :--- | :--- |
-| `./install.sh` / `.\install.ps1` | Installs configs, hooks, shims, MCP, RTK, and skills for detected harnesses (or `--agents <list>`). | Initial setup or after `git pull` (`--links-only` for instant local sync). |
+| `./install.sh` / `.\install.ps1` | Installs configs, hooks, shims, MCP, RTK, and skills for detected harnesses (add `--with-optional` or `--with-web` as needed). | Initial setup or after `git pull` (`--links-only` for instant local sync). |
 | `./install.sh --doctor` | Verifies links/shims, JSON/TOML configs, `ai-guard --self-test`, `RTK`, MCP binaries, and `agy models`. | After installation, updates, or OS/harness upgrades. |
-| `ai-init` | Copies `AGENTS.md.template`, creates git-excluded `GEMINI.md` and `CLAUDE.md` aliases, and scaffolds `.agents/`. | **Once** in the root of every new or existing repository. |
+| `ai-init [--web]` | Copies `AGENTS.md.template` (+ `DESIGN.md.template` with `--web`), creates git-excluded `GEMINI.md` and `CLAUDE.md` aliases, and scaffolds `.agents/`. | **Once** in the root of every new or existing repository. |
 | `ai-check` | Runs `gitleaks` (if installed) + Lint/Typecheck/Build/Test from `AGENTS.md` or auto-detected toolchain, logging to OS temp dir. | After edits or before requesting AI code review. |
 | `ai-guard` | Universal `PreToolUse` guardrail blocking `.env`/SSH/key leaks (`deny`) and gating destructive POSIX/Windows commands (`force_ask`/`ask`). | Automatic via harness `PreToolUse` hooks and OpenCode/Pi plugins. |
 | `ai-review [ref] [--harness h]` | Runs `ai-check` first, includes untracked files and `docs/SPEC.md`, and executes a single-pass review on `agy`, `claude`, `codex`, `opencode`, `pi`, `cursor-agent`, or `copilot`. | Before pushing or merging a feature. |
@@ -162,6 +164,11 @@ ai-review main --harness antigravity --model claude-opus-5-5-high
 
 ### 4. Large-Codebase Study & Project Code Defense (Optional Skill `--with-optional`)
 > *"Activate `/code-tutor` in **Map** mode on this repository: build a Macro/Meso mental model with a Mermaid diagram, propose a study order, and save the dependency index in `.agents/study/index.md`."*
+
+### 5. Distinctive Web & Frontend Applications (Optional Profile `--with-web`)
+1. Install the web profile once (`./install.sh --with-web` or `.\install.ps1 --with-web`) and initialize the repo with `ai-init --web`.
+2. Lock the domain's visual identity in `DESIGN.md` before writing components:
+   > *"Use `impeccable` to shape and document a distinctive visual direction in `DESIGN.md` tailored to this app's domain and audience (typography pair, surface/accent tokens, density, and forbidden anti-patterns). Implement the views, then open the running app via Playwright MCP on desktop and mobile viewports to critique and polish hierarchy, states, and accessibility."*
 
 ---
 

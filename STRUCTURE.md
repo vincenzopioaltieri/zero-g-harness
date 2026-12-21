@@ -16,12 +16,13 @@ This document records the architecture, cross-platform link/shim mechanics, `Pre
 | **`bin/ai-guard`** | `~/.local/bin/ai-guard` (`.py`/`.cmd` on Win) | Single-source-of-truth `PreToolUse` security engine (POSIX + Windows PowerShell/CMD + multi-harness wire encoders + `--self-test`). |
 | **`config/plugins/opencode-ai-guard.ts`** | `~/.config/opencode/plugins/ai-guard.ts` | OpenCode v1/v2 `execute.before` plugin delegating policy decisions to `ai-guard`. |
 | **`config/plugins/pi-ai-guard.ts`** | `~/.pi/agent/extensions/ai-guard.ts` | Pi / Oh My Pi `tool_call` extension delegating policy decisions to `ai-guard` (with interactive `ctx.ui.confirm` support). |
-| **`bin/ai-init`** | `~/.local/bin/ai-init` (`.py`/`.cmd` on Win) | Scaffolds `AGENTS.md`, git-excluded `GEMINI.md` & `CLAUDE.md` aliases, and `.agents/{rules,skills,agents}`. |
+| **`bin/ai-init`** | `~/.local/bin/ai-init` (`.py`/`.cmd` on Win) | Scaffolds `AGENTS.md` (+ `DESIGN.md` with `--web`), git-excluded `GEMINI.md` & `CLAUDE.md` aliases, and `.agents/{rules,skills,agents}`. |
 | **`bin/ai-check`** | `~/.local/bin/ai-check` (`.py`/`.cmd` on Win) | Runs `gitleaks` (including inside worktrees) + `AGENTS.md` or auto-detected Cargo/Go/Node/Python/CMake gates. |
 | **`bin/ai-review`** | `~/.local/bin/ai-review` (`.py`/`.cmd` on Win) | Runs `ai-check`, then executes single-pass fresh-eyes review via `agy`, `claude`, `codex`, `opencode`, `pi`, `cursor-agent`, or `copilot`. |
-| **`bin/ai-worktree`** | `~/.local/bin/ai-worktree` (`.py`/`.cmd` on Win) | Creates isolated `feat/<name>` worktree in `../<repo>-<name>` and runs `ai-init`. |
+| **`bin/ai-worktree`** | `~/.local/bin/ai-worktree` (`.py`/`.cmd` on Win) | Creates isolated `feat/<name>` worktree in `../<repo>-<name>` and runs `ai-init` (supports `--web`). |
 | **RTK (Rust Token Killer)** | Upstream (`curl\|sh` or `winget`) | Transparent shell output compression across all 7 harnesses. |
 | **Context Mode + Repomix + Context7** | Upstream (`npm` + remote HTTP) | Local SQLite FTS5 indexing, Tree-sitter `--compress` repo packing, and live library documentation. |
+| **Impeccable + Playwright MCP (`--with-web`)** | Opt-in upstream (`npx skills` + `@playwright/mcp`) | Domain-specific frontend design direction, anti-slop critique/polish, and live browser inspection across active harnesses. |
 
 ---
 

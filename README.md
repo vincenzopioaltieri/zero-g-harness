@@ -121,9 +121,9 @@ cd zero-g-harness
 # Option A — Auto-detect installed harnesses (full setup: rules, hooks, MCP, RTK, Context Mode, Repomix, skills)
 ./install.sh
 
-# Option B — Target specific harnesses or all 7 harnesses
+# Option B — Target specific harnesses or add modular profiles (--with-optional, --with-web)
 ./install.sh --agents claude,codex,opencode,pi
-./install.sh --agents all --with-optional
+./install.sh --agents all --with-optional --with-web
 
 # Option C — Lightweight profile (rules, RTK, Ponytail, ai-*, core subagents, remote Context7 MCP)
 ./install.sh --minimal
@@ -140,8 +140,8 @@ cd zero-g-harness
 # Option A — Auto-detect installed harnesses (adds %USERPROFILE%\.local\bin + .cmd shims to User PATH)
 .\install.ps1
 
-# Option B — Target specific harnesses + optional C/C++/embedded/code-tutor modules
-.\install.ps1 --agents antigravity,claude,codex,opencode,pi,cursor --with-optional
+# Option B — Target specific harnesses + optional C/C++/embedded/code-tutor or web/UI modules
+.\install.ps1 --agents antigravity,claude,codex,opencode,pi,cursor --with-optional --with-web
 
 # Option C — Lightweight profile
 .\install.ps1 --minimal
@@ -167,9 +167,10 @@ cd zero-g-harness
 #### A. Onboard Any Repository (Universal `AGENTS.md`)
 ```bash
 cd /path/to/your-project
-ai-init
+ai-init          # standard repo
+ai-init --web    # web/frontend repo: also scaffolds DESIGN.md and links it in AGENTS.md
 ```
-`ai-init` creates `AGENTS.md`, scaffolds `.agents/{rules,skills,agents}`, and creates local git-excluded `GEMINI.md` and `CLAUDE.md` links pointing to `AGENTS.md` — so **all 7 harnesses** read the exact same project instructions without polluting `git status`.
+`ai-init` creates `AGENTS.md` (plus `DESIGN.md` when `--web` is passed), scaffolds `.agents/{rules,skills,agents}`, and creates local git-excluded `GEMINI.md` and `CLAUDE.md` links pointing to `AGENTS.md` — so **all 7 harnesses** read the exact same project instructions without polluting `git status`.
 
 #### B. Spec-First TDD Development
 1. Align requirements & architecture before coding:
@@ -233,7 +234,8 @@ zero-g-harness/
 │   │   ├── opencode-ai-guard.ts     # OpenCode v1 & v2 execute.before plugin
 │   │   └── pi-ai-guard.ts           # Pi / Oh My Pi tool_call extension
 │   ├── templates/
-│   │   └── AGENTS.md.template
+│   │   ├── AGENTS.md.template
+│   │   └── DESIGN.md.template       # Visual contract scaffolded by ai-init --web
 │   └── optional/                    # Installed with --with-optional
 │       ├── rules/cpp-embedded-gem5.md
 │       └── skills/code-tutor/{SKILL.md,STUDY-INDEX.md}
@@ -256,15 +258,16 @@ zero-g-harness/
 | `--agents <auto\|all\|list>` | Target `auto` (default), `all`, or comma-separated IDs (`antigravity,claude,codex,opencode,pi,cursor,copilot`) |
 | `--minimal` | Lightweight core: global rules, `RTK`, `Ponytail`, `ai-*`, `code-auditor` + `test-runner`, remote `context7` MCP |
 | `--with-optional` | Also installs `cpp-embedded-gem5` rule/skill and `code-tutor` skill across target harnesses |
+| `--with-web` (`--web`) | Also installs `Impeccable` frontend design skill and registers `@playwright/mcp` across target harnesses |
 | `--links-only` | Applies local configs, hooks, subagents, `.cmd` shims, and MCP files without running upstream installers |
 | `--doctor` | Read-only cross-platform health check across CLI shims, JSON/TOML, `ai-guard --self-test`, `RTK`, and active harnesses |
 | `--update` | Updates global `npm` MCP servers (`context-mode`, `repomix`), `gemini-skills`, and global `npx skills` |
 | `--uninstall` | Detaches symlinks/junctions into standalone copies and removes managed rule blocks & `ai-guard` hooks |
-| `ai-init` | Initializes `AGENTS.md`, git-excluded `GEMINI.md` & `CLAUDE.md` aliases, and `.agents/{rules,skills,agents}` |
+| `ai-init [--web]` | Initializes `AGENTS.md` (+ `DESIGN.md` with `--web`), git-excluded `GEMINI.md` & `CLAUDE.md` aliases, and `.agents/{rules,skills,agents}` |
 | `ai-check` | Runs `gitleaks` (if installed) + Lint/Typecheck/Build/Test from `AGENTS.md` or auto-detected Cargo/Go/Node/Python/CMake |
 | `ai-guard` | Universal `PreToolUse` guardrail (`--agent auto\|antigravity\|claude\|codex\|cursor\|copilot-cli\|vscode\|json`, `--self-test`) |
 | `ai-review [ref] [--harness h]` | Runs `ai-check`, then single-pass review via `agy`, `claude`, `codex`, `opencode`, `pi`, `cursor-agent`, or `copilot` |
-| `ai-worktree <name>` | Creates branch `feat/<name>` in `../<repo>-<name>` and runs `ai-init` inside it |
+| `ai-worktree <name> [--web]` | Creates branch `feat/<name>` in `../<repo>-<name>` and runs `ai-init` (forwarding `--web` if set) inside it |
 
 </details>
 
@@ -293,5 +296,7 @@ This repository contains only original configuration files, custom subagents, ve
 - [Google Gemini Skills](https://github.com/google-gemini/gemini-skills) — Apache-2.0 License
 - [Matt Pocock Skills](https://github.com/mattpocock/skills) — MIT License
 - [Ponytail](https://github.com/DietrichGebert/ponytail) — MIT License
+- [Impeccable](https://github.com/pbakaus/impeccable) *(optional `--with-web`)* — Apache-2.0 License
+- [Playwright MCP](https://github.com/microsoft/playwright-mcp) *(optional `--with-web`)* — Apache-2.0 License
 
 *Disclaimer: This is an independent community configuration and is not affiliated with or endorsed by Google, DeepMind, Anthropic, OpenAI, Anysphere, or GitHub.*

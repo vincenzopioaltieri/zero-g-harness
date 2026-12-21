@@ -57,7 +57,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           ./install.sh --agents all --minimal --links-only --with-optional
-          ./install.sh --agents all --minimal --links-only --with-optional
+          ./install.sh --agents all --minimal --links-only --with-optional --with-web
+          ./install.sh --agents all --minimal --links-only --with-optional --with-web
           ./install.sh --agents all --doctor
 
       - name: Install + idempotency re-run across all 7 harnesses (Windows PowerShell)
@@ -65,7 +66,8 @@ jobs:
         shell: pwsh
         run: |
           .\install.ps1 --agents all --minimal --links-only --with-optional
-          .\install.ps1 --agents all --minimal --links-only --with-optional
+          .\install.ps1 --agents all --minimal --links-only --with-optional --with-web
+          .\install.ps1 --agents all --minimal --links-only --with-optional --with-web
           .\install.ps1 --agents all --doctor
           & "$env:USERPROFILE\.local\bin\ai-guard.cmd" --self-test
 
@@ -89,9 +91,13 @@ jobs:
               subprocess.run(["git", "config", "user.name", "CI"], cwd=repo, check=True)
               subprocess.run([ai_init], cwd=repo, check=True)
               assert (repo / "AGENTS.md").is_file()
+              assert not (repo / "DESIGN.md").exists()
               assert (repo / "GEMINI.md").exists()
               assert (repo / "CLAUDE.md").exists()
-              subprocess.run(["git", "add", "AGENTS.md"], cwd=repo, check=True)
+              subprocess.run([ai_init, "--web"], cwd=repo, check=True)
+              assert (repo / "DESIGN.md").is_file()
+              assert "DESIGN.md" in (repo / "AGENTS.md").read_text(encoding="utf-8")
+              subprocess.run(["git", "add", "AGENTS.md", "DESIGN.md"], cwd=repo, check=True)
               subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True)
               subprocess.run([ai_wt, "ci-branch"], cwd=repo, check=True)
               assert (tmp / "sample-ci-branch" / "AGENTS.md").is_file()

@@ -9,16 +9,23 @@ import sys
 
 
 def main() -> int:
-    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help") or not sys.argv[1].strip():
-        print("Usage: ai-worktree <feature-name>")
-        return 0 if len(sys.argv) >= 2 and sys.argv[1] in ("-h", "--help") else 1
+    raw_args = sys.argv[1:]
+    if not raw_args or any(a in ("-h", "--help") for a in raw_args):
+        print("Usage: ai-worktree <feature-name> [--web]")
+        return 0 if any(a in ("-h", "--help") for a in raw_args) else 1
 
-    raw_name = sys.argv[1].strip()
+    web_mode = "--web" in raw_args
+    pos_args = [a for a in raw_args if a != "--web"]
+    if len(pos_args) != 1 or not pos_args[0].strip() or pos_args[0].startswith("-"):
+        print("Usage: ai-worktree <feature-name> [--web]", file=sys.stderr)
+        return 1
+
+    raw_name = pos_args[0].strip()
     if raw_name.startswith("feat/"):
         raw_name = raw_name[5:]
     dir_slug = re.sub(r"[^A-Za-z0-9._-]+", "-", raw_name).strip("-.")
     if not raw_name or not dir_slug or ".." in raw_name:
-        print(f"[ERR] Invalid feature name: '{sys.argv[1]}'", file=sys.stderr)
+        print(f"[ERR] Invalid feature name: '{pos_args[0]}'", file=sys.stderr)
         return 1
 
     top = subprocess.run(
@@ -40,9 +47,10 @@ def main() -> int:
         return rc
 
     script_dir = Path(__file__).resolve().parent
+    init_extra = ["--web"] if web_mode else []
     for cand in (script_dir / "ai-init.py", script_dir / "ai-init"):
         if cand.is_file():
-            init_rc = subprocess.run([sys.executable, str(cand)], cwd=str(wt_path)).returncode
+            init_rc = subprocess.run([sys.executable, str(cand), *init_extra], cwd=str(wt_path)).returncode
             if init_rc != 0:
                 return init_rc
             break

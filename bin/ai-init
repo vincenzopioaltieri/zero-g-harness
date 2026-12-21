@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Cross-platform repository initializer for zero-g-harness.
 
-Creates AGENTS.md, links local GEMINI.md and CLAUDE.md (with Windows non-admin
-hardlink/copy fallback), scaffolds .agents/, and updates .git/info/exclude.
+Creates AGENTS.md (and optional DESIGN.md with --web), links local GEMINI.md and
+CLAUDE.md (with Windows non-admin hardlink/copy fallback), scaffolds .agents/,
+and updates .git/info/exclude.
 """
 from __future__ import annotations
 
+import argparse
 import os
 from pathlib import Path
 import shutil
@@ -30,14 +32,47 @@ DEFAULT_TEMPLATE = """# Project Agent Instructions
 - Never commit secrets, `.env` files, or build artifacts.
 """
 
+DEFAULT_DESIGN_TEMPLATE = """# Design Contract & Visual Direction
 
-def find_template() -> Path | None:
+## 1. Product Context & Personality
+- **Domain & Role**: <!-- e.g. High-density telemetry console / Editorial reader / Operational B2B tool -->
+- **Primary Audience**: <!-- e.g. Systems engineers / Students / Daily operators -->
+- **Aesthetic Direction**: <!-- Pick ONE intentional tone, e.g. Utilitarian Swiss grid / Warm editorial / Industrial dark -->
+
+## 2. Typography & Hierarchy
+- **Display / Headings**: <!-- e.g. Space Grotesk / Fraunces / Instrument Serif -->
+- **Body / UI**: <!-- e.g. Plus Jakarta Sans / IBM Plex Sans -->
+- **Data / Code**: <!-- e.g. JetBrains Mono (tabular-nums for metrics/tables) -->
+
+## 3. Color Tokens & Surfaces
+- **Background / Canvas**: <!-- e.g. #0B0D10 or warm paper #FAF8F5 -->
+- **Surface / Elevated**: <!-- Prefer crisp 1px borders or subtle tonal steps over heavy drop shadows -->
+- **Text (Primary / Muted)**: <!-- Ensure WCAG AA contrast (>= 4.5:1 body, >= 3:1 large text/UI) -->
+- **Primary Accent**: <!-- Single deliberate accent tied to domain meaning, not generic indigo/purple -->
+
+## 4. Layout, Density & States
+- **Spatial Rhythm & Grid**: <!-- e.g. Compact 4px/8px dense workspace vs generous asymmetric editorial layout -->
+- **Required UI States**: Implement `loading`, `empty`, `error`, `focus-visible`, and mobile/desktop breakpoints.
+- **Verification**: Inspect rendered pages in a live browser (Playwright MCP) across desktop and mobile viewports.
+
+## 5. Explicit Anti-Patterns (Do Not Ship)
+- No default purple-to-blue gradients, glowing neon blobs, or cookie-cutter centered hero + 3 identical `rounded-xl` cards.
+- Apply `ponytail` minimalism to **code and abstractions**, never by stripping visual craft, hierarchy, or interaction states.
+"""
+
+WEB_AGENTS_SECTION = """## Frontend & Visual Direction
+- Read and follow `DESIGN.md` before creating or modifying UI views or components.
+- Verify rendered UI states (`loading`, `empty`, `error`, mobile/desktop) in a live browser when available.
+"""
+
+
+def find_template(filename: str = "AGENTS.md.template") -> Path | None:
     override = os.environ.get("ZERO_G_HOME")
     home = Path(override).expanduser().resolve() if override else Path.home()
-    script_repo_tpl = Path(__file__).resolve().parent.parent / "config" / "templates" / "AGENTS.md.template"
+    script_repo_tpl = Path(__file__).resolve().parent.parent / "config" / "templates" / filename
     candidates = [
-        home / ".zero-g-harness" / "templates" / "AGENTS.md.template",
-        home / ".gemini" / "config" / "templates" / "AGENTS.md.template",
+        home / ".zero-g-harness" / "templates" / filename,
+        home / ".gemini" / "config" / "templates" / filename,
         script_repo_tpl,
     ]
     for c in candidates:
@@ -46,7 +81,7 @@ def find_template() -> Path | None:
     return None
 
 
-def link_local_alias(target_name: str, alias_name: str) -> None:
+def link_local_alias(target_name: str, alias_name: str, prev_target_bytes: bytes | None = None) -> None:
     alias = Path(alias_name)
     target = Path(target_name)
     # Preserve standalone project files or directories that differ from AGENTS.md
@@ -55,7 +90,9 @@ def link_local_alias(target_name: str, alias_name: str) -> None:
             print(f"[SKIP] Preserved existing directory {alias_name}")
             return
         try:
-            if not os.path.samefile(alias, target) and alias.read_bytes() != target.read_bytes():
+            alias_bytes = alias.read_bytes()
+            is_synced_prev = prev_target_bytes is not None and alias_bytes == prev_target_bytes
+            if not os.path.samefile(alias, target) and alias_bytes != target.read_bytes() and not is_synced_prev:
                 print(f"[SKIP] Preserved existing standalone {alias_name}")
                 return
         except OSError as exc:
@@ -77,18 +114,53 @@ def link_local_alias(target_name: str, alias_name: str) -> None:
         shutil.copy2(target, alias)
 
 
-def main() -> int:
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="ai-init",
+        description="Initialize AGENTS.md, local harness aliases, .agents/, and optional DESIGN.md.",
+    )
+    p.add_argument(
+        "--web",
+        action="store_true",
+        help="Also scaffold DESIGN.md and link visual direction rules into AGENTS.md",
+    )
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+
     agents_md = Path("AGENTS.md")
     if not agents_md.is_file():
-        tpl = find_template()
+        tpl = find_template("AGENTS.md.template")
         if tpl is not None:
             shutil.copyfile(tpl, agents_md)
         else:
             agents_md.write_text(DEFAULT_TEMPLATE, encoding="utf-8")
         print("[OK] Created AGENTS.md from template.")
 
+    prev_agents_bytes = agents_md.read_bytes()
+
+    if args.web:
+        design_md = Path("DESIGN.md")
+        if not design_md.exists():
+            dtpl = find_template("DESIGN.md.template")
+            if dtpl is not None:
+                shutil.copyfile(dtpl, design_md)
+            else:
+                design_md.write_text(DEFAULT_DESIGN_TEMPLATE, encoding="utf-8")
+            print("[OK] Created DESIGN.md from template.")
+        else:
+            print("[SKIP] Preserved existing DESIGN.md")
+
+        agents_txt = agents_md.read_text(encoding="utf-8", errors="replace")
+        if "DESIGN.md" not in agents_txt:
+            sep = "" if (not agents_txt or agents_txt.endswith("\n\n")) else ("\n" if agents_txt.endswith("\n") else "\n\n")
+            agents_md.write_text(agents_txt + sep + WEB_AGENTS_SECTION, encoding="utf-8")
+            print("[OK] Linked DESIGN.md contract in AGENTS.md.")
+
     for alias in ("GEMINI.md", "CLAUDE.md"):
-        link_local_alias("AGENTS.md", alias)
+        link_local_alias("AGENTS.md", alias, prev_target_bytes=prev_agents_bytes)
 
     for sub in ("rules", "skills", "agents"):
         (Path(".agents") / sub).mkdir(parents=True, exist_ok=True)
