@@ -1,168 +1,172 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" role="img" aria-label="zero-g-harness system architecture diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 504" width="1200" height="504" role="img" aria-label="zero-g-harness multi-harness system architecture diagram">
   <defs>
-    <linearGradient id="archBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#090E1A"/>
-      <stop offset="55%" stop-color="#111827"/>
-      <stop offset="100%" stop-color="#0F172A"/>
-    </linearGradient>
-    <linearGradient id="accentCyan" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#22D3EE"/>
-      <stop offset="100%" stop-color="#38BDF8"/>
-    </linearGradient>
-    <linearGradient id="accentViolet" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#818CF8"/>
-      <stop offset="100%" stop-color="#C084FC"/>
-    </linearGradient>
-    <linearGradient id="accentEmerald" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#10B981"/>
-      <stop offset="100%" stop-color="#34D399"/>
-    </linearGradient>
-    <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#F59E0B"/>
     </marker>
-    <marker id="arrowViolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#A78BFA"/>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#34D399"/>
     </marker>
-    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399"/>
+    <marker id="arrSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#8B9BB4"/>
     </marker>
-    <pattern id="archGrid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.6" stroke-opacity="0.4"/>
-    </pattern>
   </defs>
 
-  <!-- Canvas -->
-  <rect width="1200" height="520" rx="18" fill="url(#archBg)"/>
-  <rect width="1200" height="520" rx="18" fill="url(#archGrid)"/>
-  <rect x="1" y="1" width="1198" height="518" rx="17" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+  <!-- Outer schematic plate -->
+  <rect width="1200" height="504" rx="14" fill="#0C0F14"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="502.5" rx="13.25" fill="none" stroke="#232A35" stroke-width="1.5"/>
 
   <!-- Header -->
-  <text x="36" y="42" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="800">System Architecture — Unified Dotfiles, 3-Tier Agents &amp; Compression Pipeline</text>
-  <text x="36" y="64" fill="#94A3B8" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13">Single Git source of truth across Antigravity, Claude Code, Codex, OpenCode, Pi, Cursor &amp; Copilot (Linux • Windows • macOS)</text>
+  <text x="36" y="42" fill="#F3F5F8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19.5" font-weight="700" letter-spacing="-0.3">System Architecture — Single Source of Truth Across 7 Harnesses</text>
+  <text x="36" y="63" fill="#8B9BB4" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5">Zero-dependency Python 3 engine, universal PreToolUse guardrails, 3-tier subagents, and modular MCP &amp; UI layers</text>
 
-  <!-- COLUMN 1: Dotfiles & Symlink Layer (x=36..296, w=260) -->
-  <rect x="36" y="88" width="260" height="396" rx="14" fill="#0F172A" fill-opacity="0.9" stroke="#334155" stroke-width="1.2"/>
-  <rect x="36" y="88" width="260" height="4" rx="2" fill="url(#accentCyan)"/>
-  <text x="54" y="116" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" letter-spacing="0.8">SOURCE OF TRUTH</text>
-  <text x="54" y="138" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="700">zero-g-harness (Git)</text>
+  <!-- ===================================================================== -->
+  <!-- ZONE 1 (x=36..316, w=280): Repository & Cross-Platform Installer      -->
+  <!-- ===================================================================== -->
+  <rect x="36" y="86" width="280" height="386" rx="12" fill="#121720" stroke="#283241" stroke-width="1.2"/>
+  <path d="M 48 86 H 304 A 12 12 0 0 1 316 98 V 128 H 36 V 98 A 12 12 0 0 1 48 86 Z" fill="#161D28"/>
+  <line x1="36" y1="128" x2="316" y2="128" stroke="#283241" stroke-width="1"/>
 
-  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">
-    <rect x="52" y="154" width="228" height="44" rx="8" fill="#1E293B" stroke="#334155"/>
-    <text x="64" y="173" fill="#F1F5F9" font-weight="600">config/GEMINI.md + rules</text>
-    <text x="64" y="190" fill="#94A3B8" font-size="10.5">Minimalism, Ponytail, security</text>
+  <text x="52" y="112" fill="#F3F5F8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700">zero-g-harness (Git)</text>
+  <text x="300" y="112" text-anchor="end" fill="#FBBF24" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600">Python 3.9+</text>
 
-    <rect x="52" y="208" width="228" height="44" rx="8" fill="#1E293B" stroke="#334155"/>
-    <text x="64" y="227" fill="#F1F5F9" font-weight="600">config/agents/*.md</text>
-    <text x="64" y="244" fill="#94A3B8" font-size="10.5">4 scoped custom subagents</text>
-
-    <rect x="52" y="262" width="228" height="44" rx="8" fill="#1E293B" stroke="#334155"/>
-    <text x="64" y="281" fill="#F1F5F9" font-weight="600">config/mcp_config.json</text>
-    <text x="64" y="298" fill="#94A3B8" font-size="10.5">Copied safely (not symlinked)</text>
-
-    <rect x="52" y="316" width="228" height="44" rx="8" fill="#1E293B" stroke="#334155"/>
-    <text x="64" y="335" fill="#F1F5F9" font-weight="600">bin/ai-{check,guard,init,review}</text>
-    <text x="64" y="352" fill="#94A3B8" font-size="10.5">~/.local/bin/ (+ .cmd shims on Win)</text>
-
-    <rect x="52" y="370" width="228" height="46" rx="8" fill="#0B1120" stroke="#38BDF8" stroke-opacity="0.5"/>
-    <text x="64" y="389" fill="#38BDF8" font-weight="700">install.{py,sh,ps1}</text>
-    <text x="64" y="406" fill="#94A3B8" font-size="10.5">--agents • --minimal • --doctor</text>
+  <!-- 5 hairline-divided rows (no nested cards) -->
+  <g stroke="#1E2633" stroke-width="1">
+    <line x1="36" y1="186" x2="316" y2="186"/>
+    <line x1="36" y1="244" x2="316" y2="244"/>
+    <line x1="36" y1="302" x2="316" y2="302"/>
+    <line x1="36" y1="360" x2="316" y2="360"/>
+    <line x1="36" y1="426" x2="316" y2="426"/>
   </g>
 
-  <text x="54" y="446" fill="#64748B" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Links, junctions &amp; managed blocks</text>
-  <text x="54" y="464" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">Unified across 7 AI harnesses</text>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="52" y="153" fill="#E6ECF5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600">config/GEMINI.md</text>
+    <text x="52" y="172" fill="#8B9BB4" font-size="11.5">Canonical minimalism &amp; safety rules</text>
 
-  <!-- Arrow Col 1 -> Col 2 -->
-  <line x1="296" y1="220" x2="334" y2="220" stroke="#38BDF8" stroke-width="2" marker-end="url(#arrowCyan)"/>
+    <text x="52" y="211" fill="#E6ECF5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600">config/agents/*.md</text>
+    <text x="52" y="230" fill="#8B9BB4" font-size="11.5">4 scoped subagents (transpiled)</text>
 
-  <!-- COLUMN 2: Tier 1 + Tier 2 + MCP Layer (x=340..840, w=500) -->
-  <!-- Tier 1 Box -->
-  <rect x="340" y="88" width="500" height="96" rx="14" fill="#0F172A" fill-opacity="0.95" stroke="#818CF8" stroke-width="1.4"/>
-  <rect x="340" y="88" width="500" height="4" rx="2" fill="url(#accentViolet)"/>
-  <text x="360" y="114" fill="#A78BFA" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" letter-spacing="0.8">TIER 1 — LEAD ORCHESTRATOR (GEMINI POOL)</text>
-  <text x="360" y="139" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, sans-serif" font-size="18" font-weight="700">Orchestrator (Neon)</text>
-  <text x="360" y="162" fill="#94A3B8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">Plans read-only (Neon) • Executes with Hydrogen • Reads AGENTS.md</text>
+    <text x="52" y="269" fill="#E6ECF5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600">config/templates/*.template</text>
+    <text x="52" y="288" fill="#8B9BB4" font-size="11.5">AGENTS.md &amp; DESIGN.md (--web)</text>
 
-  <!-- Arrows Tier 1 -> Tier 2 -->
-  <line x1="422" y1="184" x2="422" y2="212" stroke="#A78BFA" stroke-width="1.8" marker-end="url(#arrowViolet)"/>
-  <line x1="590" y1="184" x2="590" y2="212" stroke="#A78BFA" stroke-width="1.8" marker-end="url(#arrowViolet)"/>
-  <line x1="758" y1="184" x2="758" y2="212" stroke="#A78BFA" stroke-width="1.8" marker-end="url(#arrowViolet)"/>
+    <text x="52" y="327" fill="#E6ECF5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.2" font-weight="600">bin/ai-{guard,check,init,review}</text>
+    <text x="52" y="346" fill="#8B9BB4" font-size="11.5">~/.local/bin (+ .cmd shims on Win)</text>
 
-  <!-- Tier 2 Cards (3 cards across 500px: 158 + 13 + 158 + 13 + 158 = 500) -->
-  <g font-family="ui-sans-serif, system-ui, sans-serif">
-    <!-- Card 2A -->
-    <rect x="340" y="218" width="158" height="114" rx="12" fill="#1E293B" stroke="#334155"/>
-    <text x="354" y="240" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">TIER 2 • EXPLORE</text>
-    <text x="354" y="261" fill="#F8FAFC" font-size="13.5" font-weight="700">codebase-explorer</text>
-    <text x="354" y="281" fill="#94A3B8" font-size="11">Hydrogen Low</text>
-    <text x="354" y="298" fill="#94A3B8" font-size="11">Read-only • shell: off</text>
-    <text x="354" y="315" fill="#64748B" font-size="10.5">Returns file:line maps</text>
-
-    <!-- Card 2B -->
-    <rect x="511" y="218" width="158" height="114" rx="12" fill="#1E293B" stroke="#334155"/>
-    <text x="525" y="240" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">TIER 2 • CODE</text>
-    <text x="525" y="261" fill="#F8FAFC" font-size="13.5" font-weight="700">code-implementer</text>
-    <text x="525" y="281" fill="#94A3B8" font-size="11">Hydrogen High</text>
-    <text x="525" y="298" fill="#94A3B8" font-size="10.5">Edits only • shell: off</text>
-    <text x="525" y="315" fill="#64748B" font-size="10.5">Minimal Ponytail diffs</text>
-
-    <!-- Card 2C -->
-    <rect x="682" y="218" width="158" height="114" rx="12" fill="#1E293B" stroke="#22D3EE" stroke-opacity="0.6"/>
-    <text x="696" y="240" fill="#22D3EE" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">TIER 2 • VERIFY</text>
-    <text x="696" y="261" fill="#F8FAFC" font-size="13.5" font-weight="700">test-runner</text>
-    <text x="696" y="281" fill="#94A3B8" font-size="11">Hydrogen Low</text>
-    <text x="696" y="298" fill="#22D3EE" font-size="11" font-weight="600">Shell auto + RTK Hook</text>
-    <text x="696" y="315" fill="#64748B" font-size="10.5">Max 3 lines on pass</text>
+    <text x="52" y="387" fill="#FBBF24" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700">install.{py,sh,ps1}</text>
+    <text x="52" y="408" fill="#A3B1C6" font-size="11.5">--minimal · --with-optional · --with-web</text>
   </g>
 
-  <!-- Compression & MCP Layer Box (bottom of Col 2) -->
-  <rect x="340" y="352" width="500" height="132" rx="14" fill="#0F172A" fill-opacity="0.95" stroke="#22D3EE" stroke-opacity="0.55" stroke-width="1.2"/>
-  <text x="360" y="378" fill="#22D3EE" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" letter-spacing="0.8">COMPRESSION &amp; LAZY-LOADED MCP LAYER</text>
+  <text x="52" y="453" fill="#8B9BB4" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">Symlink → Junction → Copy · --doctor</text>
 
-  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">
-    <rect x="356" y="392" width="228" height="36" rx="8" fill="#1E293B" stroke="#334155"/>
-    <text x="368" y="408" fill="#38BDF8" font-weight="700">RTK (PreToolUse)</text>
-    <text x="368" y="422" fill="#94A3B8" font-size="10">Compresses shell/git/test logs</text>
+  <!-- Connector Zone 1 -> Zone 2 -->
+  <line x1="316" y1="142" x2="350" y2="142" stroke="#F59E0B" stroke-width="1.8" marker-end="url(#arrAmber)"/>
 
-    <rect x="596" y="392" width="228" height="36" rx="8" fill="#1E293B" stroke="#334155"/>
-    <text x="608" y="408" fill="#22D3EE" font-weight="700">Context Mode (FTS5)</text>
-    <text x="608" y="422" fill="#94A3B8" font-size="10">Sandbox + local SQLite index</text>
+  <!-- ===================================================================== -->
+  <!-- ZONE 2 (x=356..844, w=488): Harness Runtime, Tiers & Lazy MCP         -->
+  <!-- ===================================================================== -->
 
-    <rect x="356" y="436" width="228" height="36" rx="8" fill="#1E293B" stroke="#334155"/>
-    <text x="368" y="452" fill="#818CF8" font-weight="700">Repomix (--compress)</text>
-    <text x="368" y="466" fill="#94A3B8" font-size="10">Tree-sitter repo packing</text>
+  <!-- Block 2A: Tier 1 + Universal PreToolUse Intercept (y=86..198) -->
+  <rect x="356" y="86" width="488" height="112" rx="12" fill="#121720" stroke="#283241" stroke-width="1.2"/>
+  <path d="M 368 86 H 832 A 12 12 0 0 1 844 98 V 136 H 356 V 98 A 12 12 0 0 1 368 86 Z" fill="#161D28"/>
+  <line x1="356" y1="136" x2="844" y2="136" stroke="#283241" stroke-width="1"/>
+  <line x1="600" y1="136" x2="600" y2="198" stroke="#1E2633" stroke-width="1"/>
 
-    <rect x="596" y="436" width="228" height="36" rx="8" fill="#1E293B" stroke="#334155"/>
-    <text x="608" y="452" fill="#34D399" font-weight="700">Context7 + Gemini Docs</text>
-    <text x="608" y="466" fill="#94A3B8" font-size="10">Zero-install live library docs</text>
+  <text x="374" y="109" fill="#F3F5F8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700">Tier 1 — Active AI Harness Orchestrator</text>
+  <text x="374" y="126" fill="#8B9BB4" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5">Antigravity · Claude Code · Codex · OpenCode · Pi · Cursor · GitHub Copilot</text>
+
+  <text x="374" y="160" fill="#FBBF24" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700">PreToolUse: ai-guard</text>
+  <text x="374" y="180" fill="#A3B1C6" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5">Blocks secret &amp; destructive shell/MCP</text>
+
+  <text x="616" y="160" fill="#E6ECF5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700">PreToolUse: RTK Hook</text>
+  <text x="616" y="180" fill="#A3B1C6" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5">Condenses noisy shell output (-60–90%)</text>
+
+  <!-- Connectors Block 2A -> Block 2B -->
+  <g stroke="#8B9BB4" stroke-width="1.4" marker-end="url(#arrSlate)">
+    <line x1="437" y1="198" x2="437" y2="218"/>
+    <line x1="600" y1="198" x2="600" y2="218"/>
+    <line x1="763" y1="198" x2="763" y2="218"/>
   </g>
 
-  <!-- Arrow Col 2 -> Col 3 -->
-  <line x1="840" y1="274" x2="878" y2="274" stroke="#34D399" stroke-width="2" marker-end="url(#arrowEmerald)"/>
+  <!-- Block 2B: Tier 2 Scoped Subagents (y=222..332, 3 divided columns) -->
+  <rect x="356" y="222" width="488" height="110" rx="12" fill="#121720" stroke="#283241" stroke-width="1.2"/>
+  <line x1="518.6" y1="222" x2="518.6" y2="332" stroke="#232A35" stroke-width="1"/>
+  <line x1="681.3" y1="222" x2="681.3" y2="332" stroke="#232A35" stroke-width="1"/>
 
-  <!-- COLUMN 3: Tier 3 Validation & Zero-Token Skills (x=884..1164, w=280) -->
-  <rect x="884" y="88" width="280" height="244" rx="14" fill="#0F172A" fill-opacity="0.95" stroke="#34D399" stroke-opacity="0.65" stroke-width="1.3"/>
-  <rect x="884" y="88" width="280" height="4" rx="2" fill="url(#accentEmerald)"/>
-  <text x="902" y="114" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" letter-spacing="0.8">TIER 3 — FRESH-EYES AUDIT</text>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="372" y="248" fill="#F3F5F8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700">codebase-explorer</text>
+    <text x="372" y="270" fill="#A3B1C6" font-size="11.5">Tier 2 · Read-only recon</text>
+    <text x="372" y="289" fill="#8B9BB4" font-size="11.5">Exact file:line &amp; dep maps</text>
+    <text x="372" y="311" fill="#8B9BB4" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">shell: disabled</text>
 
-  <g font-family="ui-sans-serif, system-ui, sans-serif">
-    <rect x="900" y="128" width="248" height="86" rx="10" fill="#1E293B" stroke="#334155"/>
-    <text x="914" y="150" fill="#F8FAFC" font-size="14" font-weight="700">code-auditor (In-Chat)</text>
-    <text x="914" y="170" fill="#A78BFA" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">gemini-4-neon-high</text>
-    <text x="914" y="188" fill="#94A3B8" font-size="11">Read-only • shell: off</text>
-    <text x="914" y="204" fill="#64748B" font-size="10.5">[CRITICAL] / [IMPORTANT] findings</text>
+    <text x="534" y="248" fill="#F3F5F8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700">code-implementer</text>
+    <text x="534" y="270" fill="#A3B1C6" font-size="11.5">Tier 2 · Scoped file edits</text>
+    <text x="534" y="289" fill="#8B9BB4" font-size="11.5">Minimal Ponytail diffs</text>
+    <text x="534" y="311" fill="#8B9BB4" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">shell: disabled</text>
 
-    <rect x="900" y="226" width="248" height="90" rx="10" fill="#1E293B" stroke="#34D399" stroke-opacity="0.6"/>
-    <text x="914" y="248" fill="#F8FAFC" font-size="14" font-weight="700">ai-review (CLI Pre-Push)</text>
-    <text x="914" y="268" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">claude-opus-5-5-high</text>
-    <text x="914" y="286" fill="#94A3B8" font-size="11">Separate Claude/GPT quota pool</text>
-    <text x="914" y="302" fill="#64748B" font-size="10.5">Single-pass git diff review</text>
+    <text x="697" y="248" fill="#7DD3FC" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700">test-runner</text>
+    <text x="697" y="270" fill="#A3B1C6" font-size="11.5">Tier 2 · Build, lint &amp; test</text>
+    <text x="697" y="289" fill="#8B9BB4" font-size="11.5">RTK-compressed stdout</text>
+    <text x="697" y="311" fill="#7DD3FC" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">≤3 lines on PASS</text>
   </g>
 
-  <!-- Skills Budget Card (bottom of Col 3) -->
-  <rect x="884" y="352" width="280" height="132" rx="14" fill="#0F172A" fill-opacity="0.95" stroke="#334155" stroke-width="1.2"/>
-  <text x="902" y="378" fill="#A78BFA" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" letter-spacing="0.8">SKILL PROMPT BUDGET</text>
-  <text x="902" y="404" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700">Zero-Token Slash Skills</text>
-  <text x="902" y="426" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600">27 slash-only (dmi=true) = 0 tok</text>
-  <text x="902" y="446" fill="#94A3B8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">/grill-with-docs • /to-spec • /to-tickets</text>
-  <text x="902" y="466" fill="#94A3B8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">/tdd • /ponytail-review • /handoff</text>
+  <!-- Block 2C: Lazy-Loaded MCP & Indexing Layer (y=350..472, 2x2 divided table) -->
+  <rect x="356" y="350" width="488" height="122" rx="12" fill="#121720" stroke="#283241" stroke-width="1.2"/>
+  <line x1="356" y1="382" x2="844" y2="382" stroke="#232A35" stroke-width="1"/>
+  <line x1="356" y1="427" x2="844" y2="427" stroke="#1E2633" stroke-width="1"/>
+  <line x1="600" y1="382" x2="600" y2="472" stroke="#1E2633" stroke-width="1"/>
+
+  <text x="374" y="371" fill="#F3F5F8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700">On-Demand MCP Servers (Guarded by ai-guard)</text>
+
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="374" y="401" fill="#E6ECF5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">Context Mode (FTS5)</text>
+    <text x="374" y="418" fill="#8B9BB4" font-size="11">Local SQLite index &amp; sandbox</text>
+
+    <text x="616" y="401" fill="#E6ECF5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">Repomix (--compress)</text>
+    <text x="616" y="418" fill="#8B9BB4" font-size="11">Tree-sitter structural packing</text>
+
+    <text x="374" y="446" fill="#E6ECF5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">Context7 + Gemini Docs</text>
+    <text x="374" y="463" fill="#8B9BB4" font-size="11">Zero-install live library docs</text>
+
+    <text x="616" y="446" fill="#7DD3FC" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">Playwright MCP (--web)</text>
+    <text x="616" y="463" fill="#8B9BB4" font-size="11">Live DOM/a11y verify (--no-webmcp)</text>
+  </g>
+
+  <!-- Connector Zone 2 -> Zone 3 -->
+  <line x1="844" y1="277" x2="878" y2="277" stroke="#34D399" stroke-width="1.8" marker-end="url(#arrGreen)"/>
+
+  <!-- ===================================================================== -->
+  <!-- ZONE 3 (x=884..1164, w=280): Tier 3 Verification & Skill Budget       -->
+  <!-- ===================================================================== -->
+  <rect x="884" y="86" width="280" height="248" rx="12" fill="#121720" stroke="#283241" stroke-width="1.2"/>
+  <path d="M 896 86 H 1152 A 12 12 0 0 1 1164 98 V 128 H 884 V 98 A 12 12 0 0 1 896 86 Z" fill="#131E1B"/>
+  <line x1="884" y1="128" x2="1164" y2="128" stroke="#283241" stroke-width="1"/>
+  <line x1="884" y1="197" x2="1164" y2="197" stroke="#1E2633" stroke-width="1"/>
+  <line x1="884" y1="265" x2="1164" y2="265" stroke="#1E2633" stroke-width="1"/>
+
+  <text x="900" y="112" fill="#34D399" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700">Tier 3 — Quality &amp; Fresh-Eyes Audit</text>
+
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="900" y="149" fill="#FBBF24" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700">1. ai-check (Deterministic)</text>
+    <text x="900" y="167" fill="#A3B1C6" font-size="11.5">gitleaks + Lint → Typecheck → Test</text>
+    <text x="900" y="183" fill="#8B9BB4" font-size="11">Blocks review until builds pass</text>
+
+    <text x="900" y="217" fill="#E6ECF5" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700">2. code-auditor (In-Session)</text>
+    <text x="900" y="235" fill="#A3B1C6" font-size="11.5">Read-only check vs AGENTS.md,</text>
+    <text x="900" y="251" fill="#8B9BB4" font-size="11">docs/SPEC.md &amp; DESIGN.md</text>
+
+    <text x="900" y="285" fill="#34D399" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700">3. ai-review (Cross-Harness)</text>
+    <text x="900" y="303" fill="#A3B1C6" font-size="11.5">Single-pass diff review on agy,</text>
+    <text x="900" y="319" fill="#8B9BB4" font-size="11">claude, codex, opencode, pi, cursor</text>
+  </g>
+
+  <!-- Skill Prompt Budget Block (y=350..472) -->
+  <rect x="884" y="350" width="280" height="122" rx="12" fill="#121720" stroke="#283241" stroke-width="1.2"/>
+  <line x1="884" y1="382" x2="1164" y2="382" stroke="#232A35" stroke-width="1"/>
+  <text x="900" y="371" fill="#F3F5F8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700">Modular Skill Budget</text>
+  <text x="1148" y="371" text-anchor="end" fill="#34D399" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600">0 tok idle</text>
+
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2">
+    <text x="900" y="404" fill="#D4DCE8">Core: Ponytail + Matt Pocock (/tdd, /to-spec)</text>
+    <text x="900" y="427" fill="#A3B1C6">--with-optional: C/C++/gem5 + /code-tutor</text>
+    <text x="900" y="450" fill="#7DD3FC">--with-web: Impeccable UI + DESIGN.md</text>
+  </g>
 </svg>

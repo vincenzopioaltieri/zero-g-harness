@@ -1706,6 +1706,9 @@ def main() -> int:
         return 0
 
     install_upstream_packages(harnesses, paths, minimal=args.minimal, with_web=args.with_web)
+    # Re-detect in auto mode in case rtk/context-mode initialized another harness dir (e.g. ~/.claude)
+    if args.agents.strip().lower() == "auto":
+        harnesses = parse_harnesses(args.agents, paths)
     # Re-ensure hooks and managed rule blocks after rtk/context-mode init patches
     apply_all_configs(
         repo_dir,

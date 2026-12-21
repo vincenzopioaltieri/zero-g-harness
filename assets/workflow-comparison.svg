@@ -1,98 +1,102 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="zero-g-harness daily workflow and comparison against stock setup">
-  <defs>
-    <linearGradient id="wfBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#090E1A"/>
-      <stop offset="100%" stop-color="#111827"/>
-    </linearGradient>
-    <linearGradient id="wfAccent" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="50%" stop-color="#818CF8"/>
-      <stop offset="100%" stop-color="#34D399"/>
-    </linearGradient>
-    <marker id="wfArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
-    </marker>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 436" width="1200" height="436" role="img" aria-label="Daily engineering loop and comparison between unconfigured AI harnesses and zero-g-harness">
+  <!-- Outer schematic plate -->
+  <rect width="1200" height="436" rx="14" fill="#0C0F14"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="434.5" rx="13.25" fill="none" stroke="#232A35" stroke-width="1.5"/>
 
-  <!-- Card Canvas -->
-  <rect width="1200" height="440" rx="18" fill="url(#wfBg)"/>
-  <rect x="1" y="1" width="1198" height="438" rx="17" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+  <!-- Section 1 Header -->
+  <text x="36" y="42" fill="#F3F5F8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="-0.3">From Bare Repository to Audited Pull Request</text>
+  <text x="1164" y="42" text-anchor="end" fill="#8B9BB4" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">7 harnesses · deterministic gates · live UI verification</text>
 
-  <!-- Top Strip: 5-Step Daily Loop -->
-  <text x="36" y="40" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="19" font-weight="800">Daily Engineering Loop</text>
-  <text x="278" y="40" fill="#64748B" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13">From bare repository to audited pull request without context bloat</text>
-
-  <!-- 5 step boxes: x=36, 266, 496, 726, 956 (each w=208, gap=22 -> right edge = 1164) -->
-  <g font-family="ui-sans-serif, system-ui, sans-serif">
-    <!-- Step 1 -->
-    <rect x="36" y="58" width="208" height="92" rx="12" fill="#0F172A" stroke="#38BDF8" stroke-opacity="0.6"/>
-    <text x="52" y="80" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">01 • SCAFFOLD</text>
-    <text x="52" y="103" fill="#F8FAFC" font-size="14" font-weight="700">ai-init</text>
-    <text x="52" y="122" fill="#94A3B8" font-size="11.5">AGENTS.md + symlink</text>
-    <text x="52" y="138" fill="#64748B" font-size="11">Optional: ai-worktree</text>
-    <line x1="244" y1="104" x2="262" y2="104" stroke="#64748B" stroke-width="1.6" marker-end="url(#wfArrow)"/>
-
-    <!-- Step 2 -->
-    <rect x="266" y="58" width="208" height="92" rx="12" fill="#0F172A" stroke="#818CF8" stroke-opacity="0.6"/>
-    <text x="282" y="80" fill="#818CF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">02 • ALIGN &amp; SPEC</text>
-    <text x="282" y="103" fill="#F8FAFC" font-size="14" font-weight="700">/grill-with-docs</text>
-    <text x="282" y="122" fill="#94A3B8" font-size="11.5">Resolve edge cases first</text>
-    <text x="282" y="138" fill="#64748B" font-size="11">Then /to-spec &amp; /to-tickets</text>
-    <line x1="474" y1="104" x2="492" y2="104" stroke="#64748B" stroke-width="1.6" marker-end="url(#wfArrow)"/>
-
-    <!-- Step 3 -->
-    <rect x="496" y="58" width="208" height="92" rx="12" fill="#0F172A" stroke="#A78BFA" stroke-opacity="0.6"/>
-    <text x="512" y="80" fill="#A78BFA" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">03 • BUILD MINIMAL</text>
-    <text x="512" y="103" fill="#F8FAFC" font-size="14" font-weight="700">/tdd + Ponytail</text>
-    <text x="512" y="122" fill="#94A3B8" font-size="11.5">Orchestrator (Neon)</text>
-    <text x="512" y="138" fill="#64748B" font-size="11">Context7 live library docs</text>
-    <line x1="704" y1="104" x2="722" y2="104" stroke="#64748B" stroke-width="1.6" marker-end="url(#wfArrow)"/>
-
-    <!-- Step 4 -->
-    <rect x="726" y="58" width="208" height="92" rx="12" fill="#0F172A" stroke="#22D3EE" stroke-opacity="0.6"/>
-    <text x="742" y="80" fill="#22D3EE" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">04 • VERIFY FAST</text>
-    <text x="742" y="103" fill="#F8FAFC" font-size="14" font-weight="700">test-runner + RTK</text>
-    <text x="742" y="122" fill="#94A3B8" font-size="11.5">Compressed shell output</text>
-    <text x="742" y="138" fill="#64748B" font-size="11">Context stays below 135k</text>
-    <line x1="934" y1="104" x2="952" y2="104" stroke="#64748B" stroke-width="1.6" marker-end="url(#wfArrow)"/>
-
-    <!-- Step 5 -->
-    <rect x="956" y="58" width="208" height="92" rx="12" fill="#0F172A" stroke="#34D399" stroke-opacity="0.6"/>
-    <text x="972" y="80" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">05 • AUDIT &amp; PUSH</text>
-    <text x="972" y="103" fill="#F8FAFC" font-size="14" font-weight="700">ai-review</text>
-    <text x="972" y="122" fill="#94A3B8" font-size="11.5">Claude Opus 5.5 High</text>
-    <text x="972" y="138" fill="#64748B" font-size="11">Separate quota pool</text>
+  <!-- Unified 5-stage pipeline bar (no nested cards; divided by crisp 1px hairlines) -->
+  <rect x="36" y="60" width="1128" height="102" rx="10" fill="#121720" stroke="#232A35" stroke-width="1.2"/>
+  <g stroke="#232A35" stroke-width="1">
+    <line x1="261.6" y1="60" x2="261.6" y2="162"/>
+    <line x1="487.2" y1="60" x2="487.2" y2="162"/>
+    <line x1="712.8" y1="60" x2="712.8" y2="162"/>
+    <line x1="938.4" y1="60" x2="938.4" y2="162"/>
   </g>
 
-  <!-- Divider -->
-  <line x1="36" y1="176" x2="1164" y2="176" stroke="#1E293B" stroke-width="1.5"/>
-
-  <!-- Bottom Side-by-Side Comparison -->
-  <!-- Left: Stock Setup (x=36..584, w=548) -->
-  <rect x="36" y="198" width="548" height="214" rx="14" fill="#0F172A" stroke="#334155" stroke-width="1.2"/>
-  <rect x="36" y="198" width="548" height="4" rx="2" fill="#F87171" fill-opacity="0.7"/>
-  <text x="56" y="228" fill="#FCA5A5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" letter-spacing="0.8">STOCK ANTIGRAVITY SETUP</text>
-
-  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#94A3B8">
-    <text x="56" y="260"><tspan fill="#F87171" font-weight="700">✕</tspan>  Raw git/build/test logs flood context &amp; trigger ~135k compaction</text>
-    <text x="56" y="288"><tspan fill="#F87171" font-weight="700">✕</tspan>  Full-file dumps &amp; huge PDFs burn 5-hour quota limits fast</text>
-    <text x="56" y="316"><tspan fill="#F87171" font-weight="700">✕</tspan>  Stale framework syntax hallucinated from model cutoff memory</text>
-    <text x="56" y="344"><tspan fill="#F87171" font-weight="700">✕</tspan>  Over-engineered wrappers &amp; same-family self-reviews</text>
-    <text x="56" y="372"><tspan fill="#F87171" font-weight="700">✕</tspan>  Fragile config drift across VS Code, agy CLI, and machines</text>
-    <text x="56" y="396" fill="#64748B" font-size="11.5">High friction on multi-file repositories &amp; long sessions</text>
+  <!-- Directional chevron badges on stage dividers -->
+  <g fill="#0C0F14" stroke="#364152" stroke-width="1">
+    <circle cx="261.6" cy="111" r="9"/>
+    <circle cx="487.2" cy="111" r="9"/>
+    <circle cx="712.8" cy="111" r="9"/>
+    <circle cx="938.4" cy="111" r="9"/>
+  </g>
+  <g fill="none" stroke="#8B9BB4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M259.8 107.5 L263.8 111 L259.8 114.5"/>
+    <path d="M485.4 107.5 L489.4 111 L485.4 114.5"/>
+    <path d="M711.0 107.5 L715.0 111 L711.0 114.5"/>
+    <path d="M936.6 107.5 L940.6 111 L936.6 114.5"/>
   </g>
 
-  <!-- Right: zero-g-harness (x=616..1164, w=548) -->
-  <rect x="616" y="198" width="548" height="214" rx="14" fill="#0F172A" stroke="#34D399" stroke-opacity="0.55" stroke-width="1.3"/>
-  <rect x="616" y="198" width="548" height="4" rx="2" fill="url(#wfAccent)"/>
-  <text x="636" y="228" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" letter-spacing="0.8">WITH ZERO-G-HARNESS</text>
+  <!-- Stage copy -->
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <!-- Stage 1 -->
+    <text x="54" y="89" fill="#FBBF24" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700">1. ai-init [--web]</text>
+    <text x="54" y="114" fill="#D4DCE8" font-size="12.5" font-weight="500">AGENTS.md &amp; local aliases</text>
+    <text x="54" y="135" fill="#8B9BB4" font-size="11.5">+ DESIGN.md contract on web apps</text>
 
-  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#E2E8F0">
-    <text x="636" y="260"><tspan fill="#34D399" font-weight="700">✓</tspan>  RTK hook compresses shell output automatically before prompt</text>
-    <text x="636" y="288"><tspan fill="#34D399" font-weight="700">✓</tspan>  Context Mode FTS5 + Repomix keep large logs &amp; repos compact</text>
-    <text x="636" y="316"><tspan fill="#34D399" font-weight="700">✓</tspan>  Context7 + gemini-api-docs fetch live, version-exact APIs</text>
-    <text x="636" y="344"><tspan fill="#34D399" font-weight="700">✓</tspan>  Ponytail minimalism + cross-family Claude Opus pre-push audit</text>
-    <text x="636" y="372"><tspan fill="#34D399" font-weight="700">✓</tspan>  Git-synced dotfiles symlinks + ./install.sh --doctor health check</text>
-    <text x="636" y="396" fill="#38BDF8" font-size="11.5">Available in full or --minimal profile • Zero extra API keys</text>
+    <!-- Stage 2 -->
+    <text x="280" y="89" fill="#F3F5F8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700">2. /grill-with-docs</text>
+    <text x="280" y="114" fill="#D4DCE8" font-size="12.5" font-weight="500">Align spec before code</text>
+    <text x="280" y="135" fill="#8B9BB4" font-size="11.5">/to-spec → atomic /to-tickets</text>
+
+    <!-- Stage 3 -->
+    <text x="506" y="89" fill="#F3F5F8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700">3. /tdd + Ponytail</text>
+    <text x="506" y="114" fill="#D4DCE8" font-size="12.5" font-weight="500">Minimal surgical diffs</text>
+    <text x="506" y="135" fill="#8B9BB4" font-size="11.5">Context7 docs + Impeccable UI</text>
+
+    <!-- Stage 4 -->
+    <text x="731" y="89" fill="#F3F5F8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700">4. ai-guard + RTK</text>
+    <text x="731" y="114" fill="#D4DCE8" font-size="12.5" font-weight="500">PreToolUse policy &amp; filter</text>
+    <text x="731" y="135" fill="#8B9BB4" font-size="11.5">Shell/MCP safety + Playwright verify</text>
+
+    <!-- Stage 5 -->
+    <text x="957" y="89" fill="#34D399" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700">5. ai-check → review</text>
+    <text x="957" y="114" fill="#D4DCE8" font-size="12.5" font-weight="500">Deterministic quality gates</text>
+    <text x="957" y="135" fill="#8B9BB4" font-size="11.5">Single-pass fresh-eyes CLI audit</text>
+  </g>
+
+  <!-- Section 2: Unified Two-Column Comparison Table -->
+  <rect x="36" y="184" width="1128" height="224" rx="10" fill="#121720" stroke="#232A35" stroke-width="1.2"/>
+  <path d="M 600 184 H 1154 A 10 10 0 0 1 1164 194 V 398 A 10 10 0 0 1 1154 408 H 600 Z" fill="#141B25"/>
+  <line x1="600" y1="184" x2="600" y2="408" stroke="#232A35" stroke-width="1.2"/>
+  <line x1="36" y1="224" x2="1164" y2="224" stroke="#232A35" stroke-width="1.2"/>
+
+  <!-- Column headers -->
+  <text x="58" y="209" fill="#A3B1C6" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600">Unconfigured AI Coding Harnesses</text>
+  <text x="622" y="209" fill="#F3F5F8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700">With zero-g-harness (Unified Across All 7 Harnesses)</text>
+
+  <!-- Left column vector X marks (authored 1.75px stroke icons, no Unicode glyphs) -->
+  <g stroke="#F87171" stroke-width="1.75" stroke-linecap="round">
+    <path d="M58 247 L66 255 M66 247 L58 255"/>
+    <path d="M58 281 L66 289 M66 281 L58 289"/>
+    <path d="M58 315 L66 323 M66 315 L58 323"/>
+    <path d="M58 349 L66 357 M66 349 L58 357"/>
+    <path d="M58 383 L66 391 M66 383 L58 391"/>
+  </g>
+  <g fill="#A3B1C6" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+    <text x="78" y="255">Raw git, build, and test logs flood context and trigger ~135k compaction</text>
+    <text x="78" y="289">Large logs, PDFs, and full-repo dumps burn subscription quotas fast</text>
+    <text x="78" y="323">Unguarded .env/key reads and destructive shell or MCP tool execution</text>
+    <text x="78" y="357">Over-engineered backend wrappers paired with generic "AI slop" UIs</text>
+    <text x="78" y="391">Rules, hooks, and subagents drift across CLIs, IDEs, Linux, and Windows</text>
+  </g>
+
+  <!-- Right column vector checkmarks (authored 1.85px stroke icons) -->
+  <g fill="none" stroke="#34D399" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M621 251.5 L624.5 255 L631.5 247"/>
+    <path d="M621 285.5 L624.5 289 L631.5 281"/>
+    <path d="M621 319.5 L624.5 323 L631.5 315"/>
+    <path d="M621 353.5 L624.5 357 L631.5 349"/>
+    <path d="M621 387.5 L624.5 391 L631.5 383"/>
+  </g>
+  <g fill="#E6ECF5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+    <text x="643" y="255">RTK PreToolUse hook condenses shell output automatically (-60% to -90%)</text>
+    <text x="643" y="289">Context Mode FTS5 + Repomix Tree-sitter keep large repos surgical</text>
+    <text x="643" y="323">ai-guard blocks secret leaks across POSIX, Windows, and MCP tools</text>
+    <text x="643" y="357">Ponytail cuts code bloat; --with-web adds Impeccable + Playwright MCP</text>
+    <text x="643" y="391">Single Python stdlib installer + --doctor across Linux, Windows &amp; macOS</text>
   </g>
 </svg>
