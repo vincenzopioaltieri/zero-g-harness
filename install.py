@@ -1123,23 +1123,25 @@ def _find_rtk_bin(paths: HarnessPaths) -> str | None:
     return None
 
 
-def install_rtk_upstream(harnesses: list[str], paths: HarnessPaths) -> None:
-    if not _find_rtk_bin(paths):
-        print("[INFO] Installing RTK (Rust Token Killer) from upstream...")
+def install_rtk_upstream(harnesses: list[str], paths: HarnessPaths, upgrade: bool = False) -> None:
+    if upgrade or not _find_rtk_bin(paths):
+        action = "Updating" if upgrade else "Installing"
+        print(f"[INFO] {action} RTK (Rust Token Killer) from upstream...")
         if IS_WIN:
             if shutil.which("winget"):
+                sub = "upgrade" if upgrade else "install"
                 subprocess.run(
-                    ["winget", "install", "-e", "--id", "rtk-ai.rtk", "--accept-source-agreements", "--accept-package-agreements"],
+                    ["winget", sub, "-e", "--id", "rtk-ai.rtk", "--accept-source-agreements", "--accept-package-agreements"],
                     check=False,
                 )
             elif shutil.which("cargo"):
-                print("[INFO] winget not found; installing RTK via cargo from github.com/rtk-ai/rtk...")
+                print(f"[INFO] winget not found; {action.lower()} RTK via cargo from github.com/rtk-ai/rtk...")
                 subprocess.run(
                     ["cargo", "install", "--git", "https://github.com/rtk-ai/rtk", "--branch", "master", "rtk"],
                     check=False,
                 )
             else:
-                print("[WARN] Install RTK manually on Windows via: winget install -e --id rtk-ai.rtk")
+                print(f"[WARN] Update/install RTK manually on Windows via: winget {'upgrade' if upgrade else 'install'} -e --id rtk-ai.rtk")
         else:
             subprocess.run(
                 ["sh", "-c", "curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh"],
@@ -1345,11 +1347,45 @@ def run_uninstall(repo_dir: Path, paths: HarnessPaths) -> int:
     return 0
 
 
-def run_update(paths: HarnessPaths) -> int:
-    print("=== Updating upstream MCP servers & plugins ===")
+def _check_linux_sandbox_rtk_sync(paths: HarnessPaths, fallback_rtk: str | None) -> tuple[str, str]:
+    """Return (status, message) comparing user RTK binary against /usr/local/bin/rtk."""
+    sys_rtk = Path("/usr/local/bin/rtk")
+    user_rtk = paths.bin_dir / "rtk"
+    src_rtk = str(user_rtk) if user_rtk.is_file() else (fallback_rtk or "")
+    if not (sys_rtk.is_file() and not sys_rtk.is_symlink() and os.access(sys_rtk, os.X_OK)):
+        return (
+            "warn",
+            f"rtk missing in /usr/local/bin/rtk; Antigravity Linux Terminal Sandbox hides $HOME by default (exit 127). "
+            f'Fix: sudo install -m 755 "{src_rtk}" /usr/local/bin/rtk',
+        )
+    if src_rtk and Path(src_rtk).is_file() and Path(src_rtk).resolve() != sys_rtk.resolve():
+        u_ver = subprocess.run([src_rtk, "--version"], capture_output=True, text=True).stdout.strip()
+        s_ver = subprocess.run([str(sys_rtk), "--version"], capture_output=True, text=True).stdout.strip()
+        if u_ver and s_ver and u_ver != s_ver:
+            return (
+                "warn",
+                f"RTK sandbox version drift: {src_rtk} ({u_ver}) != /usr/local/bin/rtk ({s_ver}). "
+                f'Fix: sudo install -m 755 "{src_rtk}" /usr/local/bin/rtk',
+            )
+    return ("ok", "RTK binary visible and synced to Antigravity Terminal Sandbox: /usr/local/bin/rtk")
+
+
+def run_update(
+    repo_dir: Path,
+    harnesses: list[str],
+    paths: HarnessPaths,
+    agents_spec: str = "auto",
+    minimal: bool = False,
+    with_optional: bool = False,
+    with_web: bool = False,
+) -> int:
+    print("=== Updating upstream MCP servers, RTK & plugins ===")
     npm_bin = shutil.which("npm")
     if npm_bin:
-        subprocess.run([npm_bin, "update", "-g", "context-mode", "repomix"], check=False)
+        npm_pkgs = ["context-mode", "repomix"]
+        if shutil.which("ast-grep") or shutil.which("sg"):
+            npm_pkgs.append("@ast-grep/cli")
+        subprocess.run([npm_bin, "update", "-g", *npm_pkgs], check=False)
     cm_bin = shutil.which("context-mode")
     if cm_bin:
         subprocess.run([cm_bin, "setup", "--repair", "--yes", "--no-input"], stdin=subprocess.DEVNULL, check=False)
@@ -1359,10 +1395,25 @@ def run_update(paths: HarnessPaths) -> int:
     npx_bin = shutil.which("npx")
     if npx_bin:
         subprocess.run([npx_bin, "--yes", "skills", "update", "-g", "-y"], stdin=subprocess.DEVNULL, check=False)
-    if IS_WIN:
-        print("[INFO] To update RTK on Windows: winget upgrade rtk-ai.rtk")
-    else:
-        print("[INFO] To update RTK: curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh")
+
+    install_rtk_upstream(harnesses, paths, upgrade=True)
+
+    # Re-apply local configs, hooks & managed blocks after upstream setup/init patches
+    if agents_spec.strip().lower() == "auto":
+        harnesses = parse_harnesses(agents_spec, paths)
+    apply_all_configs(
+        repo_dir,
+        harnesses,
+        paths,
+        minimal=minimal,
+        with_optional=with_optional,
+        with_web=with_web,
+    )
+
+    if sys.platform.startswith("linux") and "antigravity" in harnesses:
+        status, msg = _check_linux_sandbox_rtk_sync(paths, _find_rtk_bin(paths))
+        if status != "ok":
+            print(f"[WARN] {msg}")
     return 0
 
 
@@ -1479,14 +1530,11 @@ def run_doctor(repo_dir: Path, harnesses: list[str], paths: HarnessPaths) -> int
         else:
             fail("rtk found on PATH but 'rtk gain' failed (wrong binary? expected rtk-ai/rtk)")
         if sys.platform.startswith("linux") and "antigravity" in harnesses:
-            sys_rtk = Path("/usr/local/bin/rtk")
-            if sys_rtk.is_file() and not sys_rtk.is_symlink() and os.access(sys_rtk, os.X_OK):
-                ok("RTK binary visible to Antigravity Terminal Sandbox: /usr/local/bin/rtk")
+            status, msg = _check_linux_sandbox_rtk_sync(paths, rtk_bin)
+            if status == "ok":
+                ok(msg)
             else:
-                warn(
-                    f"rtk missing in /usr/local/bin/rtk; Antigravity Linux Terminal Sandbox hides $HOME by default (exit 127). "
-                    f'Fix: sudo install -m 755 "{rtk_bin}" /usr/local/bin/rtk'
-                )
+                warn(msg)
     else:
         warn("rtk not found on PATH (shell compression inactive)")
 
@@ -1688,7 +1736,15 @@ def main() -> int:
     if args.uninstall:
         return run_uninstall(repo_dir, paths)
     if args.update:
-        return run_update(paths)
+        return run_update(
+            repo_dir,
+            harnesses,
+            paths,
+            agents_spec=args.agents,
+            minimal=args.minimal,
+            with_optional=args.with_optional,
+            with_web=args.with_web,
+        )
 
     print(f"=== Installing zero-g-harness (OS={sys.platform}, targets={','.join(harnesses)}) ===")
     install_cli_wrappers(repo_dir, paths)

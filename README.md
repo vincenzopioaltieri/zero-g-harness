@@ -272,7 +272,7 @@ zero-g-harness/
 | `--with-web` (`--web`) | Also installs `Impeccable` frontend design skill and registers `@playwright/mcp` across target harnesses |
 | `--links-only` | Applies local configs, hooks, subagents, `.cmd` shims, and MCP files without running upstream installers |
 | `--doctor` | Read-only cross-platform health check across CLI shims, JSON/TOML, `ai-guard --self-test`, `RTK`, and active harnesses |
-| `--update` | Updates global `npm` MCP servers (`context-mode`, `repomix`), `gemini-skills`, and global `npx skills` |
+| `--update` | Updates global `npm` tools (`context-mode`, `repomix`, `@ast-grep/cli`), `RTK`, `gemini-skills`, global `npx skills`, and re-applies hooks/configs |
 | `--uninstall` | Detaches symlinks/junctions into standalone copies and removes managed rule blocks & `ai-guard` hooks |
 | `ai-init [--web]` | Initializes `AGENTS.md` (+ `DESIGN.md` with `--web`), git-excluded `GEMINI.md` & `CLAUDE.md` aliases, and `.agents/{rules,skills,agents}` |
 | `ai-check` | Runs `gitleaks` (if installed) + Lint/Typecheck/Build/Test from `AGENTS.md` or auto-detected Cargo/Go/Node/Python/CMake |
